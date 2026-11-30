@@ -1,0 +1,101 @@
+taxonomy_version: "2026-11-30"
+
+dimensions:
+  - id: type
+    name: 类型
+    required: true
+  - id: priority
+    name: 优先级
+    required: false
+  - id: status
+    name: 状态
+    required: true
+
+labels:
+  - id: type/bug
+    dimension: type
+    name: Bug
+    meaning: 可复现的功能缺陷
+    examples: ["Batched decode 返回错误 token"]
+    aliases: [bug]
+    exclusive_with: [type/feature, type/docs]
+    transitions: [status/needs-info -> status/ready]
+    protected: false
+    bot_mutable: true
+
+  - id: type/feature
+    dimension: type
+    name: Feature
+    meaning: 新功能或能力请求
+    examples: ["支持 MindIE backend"]
+    aliases: [enhancement]
+    exclusive_with: [type/bug, type/docs]
+    transitions: []
+    protected: false
+    bot_mutable: true
+
+  - id: type/docs
+    dimension: type
+    name: Docs
+    meaning: 文档、示例或说明问题
+    examples: ["文档缺少环境变量说明"]
+    aliases: [documentation]
+    exclusive_with: [type/bug, type/feature]
+    transitions: []
+    protected: false
+    bot_mutable: true
+
+  - id: priority/p0
+    dimension: priority
+    name: P0
+    meaning: 阻塞发布或广泛影响
+    examples: ["服务无法启动"]
+    aliases: []
+    exclusive_with: [priority/p1]
+    transitions: []
+    protected: false
+    bot_mutable: true
+
+  - id: priority/p1
+    dimension: priority
+    name: P1
+    meaning: 重要但不阻塞
+    examples: ["主要功能异常"]
+    aliases: []
+    exclusive_with: [priority/p0]
+    transitions: []
+    protected: false
+    bot_mutable: true
+
+  - id: status/needs-info
+    dimension: status
+    name: Needs info
+    meaning: 缺少版本、日志、复现步骤
+    examples: ["没有 CANN 版本"]
+    aliases: [needs-info]
+    exclusive_with: [status/ready]
+    transitions: [status/needs-info -> status/ready]
+    protected: false
+    bot_mutable: true
+
+  - id: status/ready
+    dimension: status
+    name: Ready
+    meaning: 信息完整，可以进入处理
+    examples: ["有复现步骤和版本"]
+    aliases: [ready]
+    exclusive_with: [status/needs-info]
+    transitions: [status/ready -> status/blocked]
+    protected: false
+    bot_mutable: true
+
+  - id: status/blocked
+    dimension: status
+    name: Blocked
+    meaning: 被外部依赖或安全审查阻塞
+    examples: ["等待安全审查"]
+    aliases: [blocked]
+    exclusive_with: [status/ready]
+    transitions: [status/blocked -> status/ready]
+    protected: true
+    bot_mutable: false

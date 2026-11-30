@@ -1,0 +1,24 @@
+# Minimal profile: copy this file, replace the example values, and fill the TODOs.
+# Validate with: npm run validate
+profile_version: 1
+community: example-community
+repos: [example-org/example-repo]   # TODO: replace with your owner/repo
+
+review_scope: issues_only          # issues_only | prs_only | both
+close_policy: none                 # none | implemented_on_main_only | age_gated_mostly_implemented
+label_actions: suggest_only        # suggest_only | add_allowlisted | add_and_remove_allowlisted
+
+verdict_labels:
+  actionable: []
+  needs_info: []
+  likely_duplicate: []
+  needs_maintainer: []
+  out_of_scope: []
+
+feedback:
+  enabled: true
+  reason_codes: [false_positive, false_negative, severity_mismatch, evidence_invalid]
+
+knowledge:
+  paths: [knowledge/]
+  freshness_days: 90

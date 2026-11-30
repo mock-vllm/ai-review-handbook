@@ -1,0 +1,13 @@
+{
+  "name": "@mock-vllm/ai-review-handbook",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "AI Review business handbook: three-layer model, contracts, templates, onboarding guide",
+  "scripts": {
+    "validate": "node scripts/validate.mjs"
+  },
+  "devDependencies": {
+    "yaml": "^2.6.1"
+  }
+}

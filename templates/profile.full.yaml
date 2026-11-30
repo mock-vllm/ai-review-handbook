@@ -1,0 +1,44 @@
+# Full profile: every supported field. Remove what you do not need.
+profile_version: 1
+community: example-community
+repos: [example-org/example-repo]   # TODO: replace with your owner/repo
+
+review_scope: issues_only
+
+label_dimensions:
+  type: [bug, feature, docs]
+  priority: [p0, p1]
+  status: [needs-info, ready, blocked]
+
+verdict_labels:
+  actionable:       [type/bug, status/ready]
+  needs_info:       [status/needs-info]
+  likely_duplicate: []
+  needs_maintainer: [priority/p0]
+  out_of_scope:     [type/docs]
+
+close_policy: none
+label_actions: suggest_only
+protected_labels: [status/blocked]
+
+feedback:
+  enabled: true
+  reason_codes:
+    - false_positive
+    - false_negative
+    - severity_mismatch
+    - evidence_invalid
+    - not_actionable
+
+knowledge:
+  paths: [knowledge/]
+  freshness_days: 90
+
+dashboard:
+  dimensions: [repo, verdict, label, week]
+  slo:
+    review_latency_p95_minutes: 30
+    human_override_rate_max: 0.20
+
+prompt_note: |
+  Ascend 相关问题必须给出 CANN / torch_npu 版本；没有版本信息时优先 needs_info。

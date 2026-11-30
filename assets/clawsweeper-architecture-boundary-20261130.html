@@ -1,0 +1,470 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ClawSweeper 整体架构：新业务接入的边界在哪</title>
+<style>
+:root {
+  --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --surface:#fff; --page:#f6f7f9; --soft:#f8fafc;
+  --blue:#2563eb; --blue-bg:#eff6ff; --blue-line:#bfdbfe;
+  --teal:#0f766e; --teal-bg:#ecfdf5; --teal-line:#99f6e4;
+  --amber:#b45309; --amber-bg:#fffbeb; --amber-line:#fde68a;
+  --purple:#6d28d9; --purple-bg:#f5f3ff; --purple-line:#ddd6fe;
+  --green:#0a7a2f; --green-bg:#ecfdf3; --green-line:#bbf7d0;
+  --red:#b91c1c; --red-bg:#fef2f2; --red-line:#fecaca;
+  --shadow:0 1px 2px rgba(15,23,42,.04), 0 8px 24px rgba(15,23,42,.04);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;line-height:1.55;-webkit-font-smoothing:antialiased}
+.page{max-width:1520px;margin:0 auto;padding:32px 34px 28px}
+.hero{margin-bottom:18px}
+.eyebrow{font-size:10.5px;letter-spacing:.10em;text-transform:uppercase;color:var(--muted)}
+h1{margin:6px 0 6px;font-size:clamp(24px,2.3vw,33px);line-height:1.2;letter-spacing:-.02em;font-weight:760}
+.sub{margin:0;color:var(--muted);font-size:13px;max-width:1220px}
+.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:11px}
+.chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;font-size:10px;font-weight:650;border:1px solid var(--line);background:var(--surface)}
+.chip::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.chip.blue{color:var(--blue);border-color:var(--blue-line);background:var(--blue-bg)}
+.chip.teal{color:var(--teal);border-color:var(--teal-line);background:var(--teal-bg)}
+.chip.amber{color:var(--amber);border-color:var(--amber-line);background:var(--amber-bg)}
+.chip.purple{color:var(--purple);border-color:var(--purple-line);background:var(--purple-bg)}
+.chip.green{color:var(--green);border-color:var(--green-line);background:var(--green-bg)}
+.kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:9px;margin:16px 0 14px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:var(--shadow)}
+.kpi .v{font-size:21px;font-weight:760;letter-spacing:-.02em;line-height:1.15}
+.kpi .l{margin-top:1px;font-size:9.5px;color:var(--muted)}
+.kpi .n{font-size:8.5px;color:#94a3b8}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:11px;padding:14px 15px;box-shadow:var(--shadow);min-width:0}
+.panel h2{margin:0 0 2px;font-size:13px;letter-spacing:-.01em}
+.panel .sub{margin:0 0 10px;font-size:10px;color:var(--muted)}
+.panel .note{margin:9px 0 0;font-size:9.6px;color:var(--muted);line-height:1.5}
+.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px;align-items:start}
+.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px;align-items:start}
+.grid-main{display:grid;grid-template-columns:1.25fr 1fr;gap:12px;align-items:start}
+table{width:100%;border-collapse:collapse;font-size:9.6px;line-height:1.45}
+th,td{padding:6px 7px;border:1px solid var(--line);vertical-align:top;text-align:left}
+th{background:#f3f4f6;color:#374151;font-weight:700;white-space:nowrap}
+td strong{font-weight:700}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;font-size:.92em;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:0 3px}
+pre{margin:7px 0 0;padding:9px 10px;background:#0f172a;color:#e2e8f0;border-radius:7px;overflow:auto;font-size:9.4px;line-height:1.55}
+pre code{background:none;border:0;padding:0;color:inherit;font-size:1em}
+.tag{display:inline-block;padding:1px 6px;border-radius:999px;font-size:8.4px;font-weight:700;border:1px solid var(--line);white-space:nowrap}
+.tag.blue{color:var(--blue);background:var(--blue-bg);border-color:var(--blue-line)}
+.tag.teal{color:var(--teal);background:var(--teal-bg);border-color:var(--teal-line)}
+.tag.amber{color:var(--amber);background:var(--amber-bg);border-color:var(--amber-line)}
+.tag.purple{color:var(--purple);background:var(--purple-bg);border-color:var(--purple-line)}
+.tag.green{color:var(--green);background:var(--green-bg);border-color:var(--green-line)}
+.tag.red{color:var(--red);background:var(--red-bg);border-color:var(--red-line)}
+.stack{display:grid;gap:7px;margin-top:9px}
+.layer{display:grid;grid-template-columns:150px minmax(0,1fr);gap:10px;border:1px solid var(--line);border-left:3px solid var(--line);border-radius:9px;padding:9px 10px;background:var(--soft)}
+.layer .name{font-size:10.5px;font-weight:760;line-height:1.35}
+.layer .name small{display:block;margin-top:2px;font-size:8.6px;color:var(--muted);font-weight:500}
+.layer .body{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start}
+.node{flex:1 1 120px;min-width:118px;border:1px solid var(--line);border-top:2px solid var(--line);border-radius:7px;padding:7px 8px;background:var(--surface)}
+.node strong{display:block;font-size:9.6px;line-height:1.3}
+.node small{display:block;margin-top:2px;font-size:8.4px;color:var(--muted);line-height:1.35}
+.node.biz{border-top-color:var(--teal)}
+.node.ingress{border-top-color:var(--blue)}
+.node.control{border-top-color:var(--purple)}
+.node.exec{border-top-color:var(--amber)}
+.node.pub{border-top-color:var(--green)}
+.node.human{border:2px dashed #94a3b8;background:#f8fafc}
+.arrow{align-self:center;color:#94a3b8;font-size:13px;flex:0 0 auto}
+.boundary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:10px}
+.bcol{border:1px solid var(--line);border-radius:9px;padding:10px 11px;background:var(--soft)}
+.bcol h3{margin:0 0 3px;font-size:11.5px}
+.bcol .who{font-size:8.8px;color:var(--muted);margin-bottom:6px}
+.bcol ul{margin:0;padding-left:15px;font-size:9.6px;line-height:1.55;color:var(--muted)}
+.bcol li{margin:3px 0}
+.bcol li b{color:var(--ink)}
+.bcol.own-t{border-top:3px solid var(--teal)}
+.bcol.own-c{border-top:3px solid var(--blue)}
+.bcol.own-h{border-top:3px solid var(--amber)}
+.seq{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:5px;margin-top:9px}
+.step{border:1px solid var(--line);border-top:2px solid var(--purple);border-radius:7px;padding:7px 8px;background:var(--soft)}
+.step .n{font-size:8px;color:var(--muted);font-weight:700}
+.step .t{font-size:9.4px;font-weight:700;margin-top:1px}
+.step .s{font-size:8.3px;color:var(--muted);margin-top:1px;line-height:1.35}
+ul.rules{margin:4px 0 0;padding-left:16px;font-size:9.7px;line-height:1.55;color:var(--muted)}
+ul.rules li{margin:4px 0}
+ul.rules b{color:var(--ink)}
+.callout{margin-top:9px;padding:8px 10px;border-radius:7px;background:var(--amber-bg);border:1px solid var(--amber-line);font-size:9.6px;color:#7c4a03;line-height:1.5}
+.callout b{color:#92400e}
+.callout.blue{background:var(--blue-bg);border-color:var(--blue-line);color:#1e3a8a}
+.callout.blue b{color:#1e40af}
+.callout.green{background:var(--green-bg);border-color:var(--green-line);color:#14532d}
+.callout.green b{color:#166534}
+.checklist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
+.check{border:1px solid var(--line);border-radius:8px;padding:8px 9px;background:var(--soft);font-size:9.7px;line-height:1.5}
+.check strong{display:block;font-size:10px;margin-bottom:2px}
+.check .pass{color:var(--green);font-weight:700}
+.check .fail{color:var(--red);font-weight:700}
+.footer{margin-top:14px;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:11px 14px;font-size:9.4px;line-height:1.6}
+.footer .src{color:#94a3b8;font-size:8.4px;margin-top:3px}
+details.source{margin-top:7px;border:1px solid var(--line);border-radius:7px;background:var(--soft);padding:6px 8px}
+details.source summary{cursor:pointer;font-size:9.5px;font-weight:650;color:var(--muted)}
+details.source pre{margin-top:6px}
+@media (max-width:1200px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.grid-main,.grid-2,.grid-3,.boundary{grid-template-columns:1fr}.seq{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:760px){.page{padding:18px 14px}.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.layer{grid-template-columns:1fr}.seq{grid-template-columns:repeat(2,minmax(0,1fr))}.checklist{grid-template-columns:1fr}table{min-width:620px}.table-wrap{overflow-x:auto}}
+@media print{@page{size:A3 landscape;margin:9mm}body{background:#fff}.page{max-width:none;padding:0}.panel,.kpi{box-shadow:none}.panel,.kpi,.layer,.step,.bcol,.check,.footer{break-inside:avoid}.footer{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div class="eyebrow">OpenClaw / ClawSweeper · Architecture &amp; Onboarding Boundary · 2026-11-30</div>
+    <h1>ClawSweeper 整体架构：新业务接入的边界在哪</h1>
+    <p class="sub">一句话：<b>业务侧只负责“装 App + 放 dispatcher + 配 webhook”，ClawSweeper 负责准入、排队、执行、发布和守门，人负责最终决定。</b>下面把这条边界拆到层、文件、事件和失败语义。</p>
+    <div class="chips">
+      <span class="chip teal">2 条 lane</span>
+      <span class="chip blue">4 个入口</span>
+      <span class="chip purple">1 个 Durable Queue</span>
+      <span class="chip amber">Codex 只读沙箱</span>
+      <span class="chip green">确定性 apply</span>
+      <span class="chip">人终审</span>
+    </div>
+  </header>
+
+  <section class="kpis">
+    <div class="kpi"><div class="v">2</div><div class="l">运行 lane</div><div class="n">review / apply</div></div>
+    <div class="kpi"><div class="v">4</div><div class="l">入口</div><div class="n">OIDC · App webhook · schedule · manual</div></div>
+    <div class="kpi"><div class="v">1</div><div class="l">队列权威</div><div class="n">ExactReviewQueue DO</div></div>
+    <div class="kpi"><div class="v">128</div><div class="l">Codex 全局预算</div><div class="n">workers.max</div></div>
+    <div class="kpi"><div class="v">0</div><div class="l">target 侧 ClawSweeper 凭证</div><div class="n">OIDC 直连</div></div>
+    <div class="kpi"><div class="v">3</div><div class="l">状态落点</div><div class="n">DO · R2 · state repo</div></div>
+  </section>
+
+  <div class="grid-main">
+    <section class="panel">
+      <h2>一、先看产品边界：AI 只提议，代码守门，人终审</h2>
+      <p class="sub">ClawSweeper 不是“自动关 PR 的 bot”，而是 review + 受控 apply 的两段式系统。</p>
+      <div class="stack">
+        <div class="layer"><div class="name">Review lane<small>proposal-only</small></div><div class="body">
+          <div class="node"><strong>计划 / 事件</strong><small>谁该被 review</small></div><span class="arrow">→</span>
+          <div class="node"><strong>只读 review</strong><small>Codex 提案</small></div><span class="arrow">→</span>
+          <div class="node"><strong>durable report</strong><small>决策 + 证据 + 快照</small></div><span class="arrow">→</span>
+          <div class="node"><strong>comment sync</strong><small>marker 评论原地更新</small></div>
+        </div></div>
+        <div class="layer"><div class="name">Apply lane<small>deterministic mutation</small></div><div class="body">
+          <div class="node"><strong>读已有 report</strong><small>typed review_record</small></div><span class="arrow">→</span>
+          <div class="node"><strong>live 重新校验</strong><small>state / labels / author / drift</small></div><span class="arrow">→</span>
+          <div class="node"><strong>受控写</strong><small>comment / close</small></div><span class="arrow">→</span>
+          <div class="node human"><strong>Human final</strong><small>approve / merge / 争议 close</small></div>
+        </div></div>
+      </div>
+      <div class="callout"><b>关键边界：</b>Codex 只输出 disposition；是否允许 apply、是否 close、是否同步 comment，都由确定性代码在写之前重新检查。AI 不持有写凭证，也不做授权判断。</div>
+    </section>
+
+    <section class="panel">
+      <h2>二、五条编排规则（源码里的“宪法”）</h2>
+      <p class="sub"><code>docs/orchestration.md</code> 开头五条，定义了谁拥有什么。</p>
+      <ul class="rules">
+        <li><b>Intake</b> 把事件和命令归一成 exact review 请求。</li>
+        <li><b>Durable Queue</b> 决定优先级、并发和 worker 容量。</li>
+        <li><b>Codex</b> 拥有只读 review。</li>
+        <li><b>确定性代码</b> 拥有授权、仓库边界、容量、source freshness、apply mutation。</li>
+        <li><b>Comments / records / ledgers / dashboards</b> 是投影，不是独立事实源。</li>
+      </ul>
+      <div class="callout blue"><b>“薄 workflow”原则：</b>GitHub Actions 只做 setup、credential minting、脚本执行、artifact 上传、state 发布；路由规则放 TypeScript，让 webhook、repository_dispatch、manual、schedule 共享同一套行为。</div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:12px">
+    <h2>三、整体分层：从 target repo 到人</h2>
+    <p class="sub">每一层只拥有自己那一层的事实；跨层靠事件、lease 和明确的凭证边界连接。</p>
+    <div class="stack">
+      <div class="layer"><div class="name">A. 业务 / target<small>issue · PR · comment</small></div><div class="body">
+        <div class="node biz"><strong>Target repo</strong><small>代码 / 默认分支 / AGENTS / CODEOWNERS</small></div>
+        <div class="node biz"><strong>GitHub App</strong><small>安装身份 / 最小权限</small></div>
+        <div class="node biz"><strong>Dispatcher workflow</strong><small>canonical filename · OIDC</small></div>
+        <div class="node biz"><strong>Webhook 订阅</strong><small>Issues · PR · Issue comments</small></div>
+      </div></div>
+      <div class="layer"><div class="name">B. Ingress<small>4 个入口，同一套路由</small></div><div class="body">
+        <div class="node ingress"><strong>OIDC direct intake</strong><small>target dispatcher → Worker</small></div>
+        <div class="node ingress"><strong>App webhook</strong><small>/github/webhook · 签名</small></div>
+        <div class="node ingress"><strong>Scheduled planner</strong><small>review-plan.yml</small></div>
+        <div class="node ingress"><strong>Manual dispatch</strong><small>maintainer / operator</small></div>
+      </div></div>
+      <div class="layer"><div class="name">C. Control plane<small>Cloudflare Worker + DO</small></div><div class="body">
+        <div class="node control"><strong>Worker router</strong><small>验签 / OIDC / 准入 / 路由</small></div>
+        <div class="node control"><strong>ExactReviewQueue</strong><small>coalesce · dedupe · debounce</small></div>
+        <div class="node control"><strong>Lease / claim</strong><small>revision · run · attempt</small></div>
+        <div class="node control"><strong>Capacity / budget</strong><small>80 / 64 / 32 · 194</small></div>
+      </div></div>
+      <div class="layer"><div class="name">D. Execution<small>GitHub Actions + Codex</small></div><div class="body">
+        <div class="node exec"><strong>Exact review workflow</strong><small>1 item / 1 job</small></div>
+        <div class="node exec"><strong>Read-only checkout</strong><small>blob:none · partial</small></div>
+        <div class="node exec"><strong>Codex sandbox</strong><small>bwrap · 网络白名单 · 只读</small></div>
+        <div class="node exec"><strong>Hash-bound artifact</strong><small>decision + evidence</small></div>
+      </div></div>
+      <div class="layer"><div class="name">E. Publication<small>review 之后才拿写 token</small></div><div class="body">
+        <div class="node pub"><strong>Publication lease</strong><small>DO 校验 tuple / digest / size</small></div>
+        <div class="node pub"><strong>Publisher lane</strong><small>独立于 Codex</small></div>
+        <div class="node pub"><strong>Live reconcile</strong><small>快照漂移 → 拒绝</small></div>
+        <div class="node pub"><strong>Comment upsert</strong><small>marker-backed · 原地更新</small></div>
+      </div></div>
+      <div class="layer"><div class="name">F. Apply<small>唯一的写路径</small></div><div class="body">
+        <div class="node"><strong>Deterministic guards</strong><small>labels / author / protected / drift</small></div>
+        <div class="node"><strong>Close rules</strong><small>profile 显式声明</small></div>
+        <div class="node"><strong>Action ledger</strong><small>mutation receipt / replay</small></div>
+        <div class="node human"><strong>Human final</strong><small>approve / merge</small></div>
+      </div></div>
+      <div class="layer"><div class="name">G. State &amp; observe<small>投影，不是事实源</small></div><div class="body">
+        <div class="node"><strong>DO canonical</strong><small>queue + review records</small></div>
+        <div class="node"><strong>R2</strong><small>ledger / assets / artifacts</small></div>
+        <div class="node"><strong>clawsweeper-state</strong><small>jobs / results / notifications / audit</small></div>
+        <div class="node"><strong>Dashboard / observer API</strong><small>只读投影</small></div>
+      </div></div>
+    </div>
+  </section>
+
+  <section class="panel" style="margin-top:12px">
+    <h2>四、核心问题：新业务和架构的边界在哪</h2>
+    <p class="sub">“新业务”通常指新仓库 / 新社区 / 新 owner 接入。边界不是一条线，而是三块责任田。</p>
+    <div class="boundary">
+      <div class="bcol own-t">
+        <h3>业务 / target repo 负责</h3>
+        <div class="who">接入方维护者 + 目标仓库</div>
+        <ul>
+          <li><b>安装 GitHub App</b>：只装到目标仓库，按需选 repository。</li>
+          <li><b>放 dispatcher workflow</b>：固定文件名 <code>.github/workflows/clawsweeper-dispatch.yml</code>。</li>
+          <li><b>OIDC 权限</b>：<code>contents: read</code> + job 级 <code>id-token: write</code>；不放任何 ClawSweeper secret。</li>
+          <li><b>Webhook 订阅</b>：Issues、Pull requests、Issue comments，指向 <code>/github/webhook</code>。</li>
+          <li><b>默认分支</b>：OIDC 会绑定 <code>refs/heads/&lt;default_branch&gt;</code>。</li>
+          <li><b>仓库原生工具链</b>：AGENTS、CODEOWNERS、验证命令、package manager。</li>
+        </ul>
+      </div>
+      <div class="bcol own-c">
+        <h3>ClawSweeper 负责</h3>
+        <div class="who">控制面 + review/apply 执行</div>
+        <ul>
+          <li><b>准入与边界</b>：target allow/deny、generic fallback、public visibility。</li>
+          <li><b>队列与租约</b>：coalesce、dedupe、debounce、lease/claim、supersede。</li>
+          <li><b>容量与预算</b>：global / exact / per-target / scheduled / pressure。</li>
+          <li><b>Prompt / profile</b>：promptNote、kindPromptNotes、close reasons。</li>
+          <li><b>只读沙箱</b>：read-only checkout、网络白名单、只读 token。</li>
+          <li><b>校验与发布</b>：schema、evidence、hash、drift、comment upsert。</li>
+          <li><b>确定性 apply</b>：labels、author、protected、snapshot、close rules。</li>
+        </ul>
+      </div>
+      <div class="bcol own-h">
+        <h3>人负责</h3>
+        <div class="who">maintainer / security / operator</div>
+        <ul>
+          <li><b>最终决定</b>：approve / merge；争议 close 由人处理。自动 close 只走确定性守卫允许的窄规则；AI 不 approve、不 merge。</li>
+          <li><b>安全处理</b>：security-sensitive 工作不走公开 issue/PR。</li>
+          <li><b>保护状态</b>：protected labels、maintainer-authored 例外。</li>
+          <li><b>策略变更</b>：是否允许某类 close、是否扩大 apply membership。</li>
+          <li><b>异常恢复</b>：失败 dispatcher run 的重跑、Worker/队列故障处置。</li>
+        </ul>
+      </div>
+    </div>
+    <div class="callout"><b>一句话边界：</b>业务侧提供“身份、事件、代码和工具链”；ClawSweeper 提供“准入、队列、沙箱、校验、发布、守卫”；人保留“写结果的最终授权”。三者之间不共享凭证，不互相推断策略。</div>
+  </section>
+
+  <div class="grid-2">
+    <section class="panel">
+      <h2>五、接入一个仓库：5 步主路径</h2>
+      <p class="sub">来自 <code>docs/target-repositories.md</code> 的 “Add One Repository”。</p>
+      <div class="seq">
+        <div class="step"><div class="n">01</div><div class="t">Install App</div><div class="s">装到目标仓库</div></div>
+        <div class="step"><div class="n">02</div><div class="t">Dispatcher</div><div class="s">canonical filename</div></div>
+        <div class="step"><div class="n">03</div><div class="t">Webhook</div><div class="s">3 个订阅</div></div>
+        <div class="step"><div class="n">04</div><div class="t">Smoke</div><div class="s">开/改/评论</div></div>
+        <div class="step"><div class="n">05</div><div class="t">Verify</div><div class="s">queue → comment</div></div>
+        <div class="step"><div class="n">06</div><div class="t">Optional</div><div class="s">profile / dashboard</div></div>
+      </div>
+      <ul class="rules">
+        <li><b>Step 1：</b>安装 ClawSweeper GitHub App；只给目标仓库，不装 All repositories。</li>
+        <li><b>Step 2：</b>复制 dispatcher 到 <code>.github/workflows/clawsweeper-dispatch.yml</code>；固定文件名，OIDC 拒绝其他路径。</li>
+        <li><b>Step 3：</b>确认 App 订阅 Issues、Pull requests、Issue comments，并能到达 <code>/github/webhook</code>。</li>
+        <li><b>Step 4：</b>在目标仓库 open / edit / comment 一个 issue/PR，确认出现 dispatcher run。</li>
+        <li><b>Step 5：</b>确认 Worker intake 成功、queue 里有 review、目标 item 出现一条 durable review comment。</li>
+        <li><b>Step 6：</b>只有需要自定义 prompt / 工具链 / close rules 时才加 <code>config/target-repositories.json</code> profile。</li>
+      </ul>
+      <div class="callout green"><b>不需要 TypeScript 改动：</b>只要 owner 在 <code>generic_fallbacks</code> 里、repo 名匹配 allow pattern、且不在 deny list，exact event review 就能用保守的 generic profile 跑起来。</div>
+    </section>
+
+    <section class="panel">
+      <h2>六、什么时候才需要写 profile</h2>
+      <p class="sub">profile 是“业务差异”的唯一合法落点，但它不自动开 dashboard / schedule / apply。</p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>需求</th><th>放哪里</th><th>不放到哪里</th></tr></thead>
+          <tbody>
+            <tr><td>自定义 review 提示词</td><td><code>prompt_note</code> / <code>kindPromptNotes</code></td><td>dispatcher workflow</td></tr>
+            <tr><td>仓库原生 package manager / 工具链</td><td><code>package_manager</code> / validation 配置</td><td>ClawSweeper 全局默认</td></tr>
+            <tr><td>不同的 close 规则</td><td><code>apply_close_rules</code>（显式声明）</td><td>从 dashboard 成员关系推断</td></tr>
+            <tr><td>更长的验证超时</td><td><code>validation_timeout_ms</code></td><td>workflow 里硬编码</td></tr>
+            <tr><td>进入 dashboard</td><td><code>TARGET_REPOS</code>（wrangler）</td><td>profile 自动生效</td></tr>
+            <tr><td>进入 scheduled fanout</td><td><code>target_inventory</code></td><td>profile 自动生效</td></tr>
+            <tr><td>允许 apply close</td><td><code>APPLY_TARGET_REPOS</code> / <code>APPLY_OPTIONAL_TARGET_REPOS</code></td><td>profile 自动生效</td></tr>
+            <tr><td>公开 Bay 卡片</td><td><code>PUBLIC_BAY_REPOS</code></td><td>profile / dashboard 推断</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout"><b>最容易踩的边界：</b>“有 profile” ≠ “有 scheduled review” ≠ “有 dashboard” ≠ “有 apply 权限”。这是四个独立的 opt-in，必须分别配置、分别审计。</div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:12px">
+    <h2>七、一条 issue 的完整生命周期：业务事件如何穿过架构</h2>
+    <p class="sub">以 target repo 新开 issue 为例；PR 走同一队列，只是 checkout 和证据不同。</p>
+    <div class="seq">
+      <div class="step"><div class="n">01</div><div class="t">Issue opened</div><div class="s">target repo 事件</div></div>
+      <div class="step"><div class="n">02</div><div class="t">Dispatcher</div><div class="s">OIDC 或 App webhook</div></div>
+      <div class="step"><div class="n">03</div><div class="t">Worker 校验</div><div class="s">OIDC / 签名 / 准入</div></div>
+      <div class="step"><div class="n">04</div><div class="t">Queue</div><div class="s">coalesce · debounce</div></div>
+      <div class="step"><div class="n">05</div><div class="t">Lease</div><div class="s">claim ≤ 6min</div></div>
+      <div class="step"><div class="n">06</div><div class="t">Exact review</div><div class="s">1 item / 1 job</div></div>
+    </div>
+    <div class="seq" style="margin-top:5px">
+      <div class="step"><div class="n">07</div><div class="t">Read-only</div><div class="s">checkout + token</div></div>
+      <div class="step"><div class="n">08</div><div class="t">Codex</div><div class="s">bwrap + proxy</div></div>
+      <div class="step"><div class="n">09</div><div class="t">Artifact</div><div class="s">hash-bound</div></div>
+      <div class="step"><div class="n">10</div><div class="t">Publisher</div><div class="s">写 token · drift check</div></div>
+      <div class="step"><div class="n">11</div><div class="t">Comment</div><div class="s">marker upsert</div></div>
+      <div class="step"><div class="n">12</div><div class="t">Apply</div><div class="s">确定性守卫</div></div>
+    </div>
+    <ul class="rules">
+      <li><b>OIDC 绑定：</b>Worker 只接受 token 证明的 <code>target_repo</code>、事件、<code>refs/heads/&lt;default_branch&gt;</code>、canonical <code>workflow_ref</code>；其他 workflow / reusable caller 拒绝。</li>
+      <li><b>队列合并：</b>按 repo + item 合并 delivery；新 source event 更新 desired revision，旧 lease 在发布前被 supersede。</li>
+      <li><b>Debounce：</b>默认 90 秒，连续修改最多 3 分钟；PR 还有 10 分钟初始 quiet window。</li>
+      <li><b>Lease：</b>dispatch → claim ≤ 6 分钟；执行 lease 130 分钟，1 分钟 heartbeat；过期可被 reclaim。</li>
+      <li><b>发布：</b>review 完成并产出 artifact 后，才申请 target 写 token；publisher 重新对 live state 校验，漂移则拒绝。</li>
+      <li><b>Apply：</b>只对 unchanged、high-confidence、policy-allowed 的 proposal 执行；protected labels / maintainer-authored 例外由确定性代码判断。</li>
+    </ul>
+  </section>
+
+  <div class="grid-2">
+    <section class="panel">
+      <h2>八、边界上的 6 条硬规则</h2>
+      <ul class="rules">
+        <li><b>1. target 不持有 ClawSweeper 凭证。</b>dispatcher 只用 OIDC；不需要 secret、PAT、token action。</li>
+        <li><b>2. workflow 必须薄。</b>路由、准入、权限判断在 TypeScript；workflow 只做 setup / mint / run / upload / publish。</li>
+        <li><b>3. reviewer 永不拿写 token。</b>review token 只读；写 token 在 review 结束、artifact 校验后才 mint。</li>
+        <li><b>4. 确定性检查不交给模型。</b>授权、仓库边界、protected labels、drift、budget、最终 comment/label/close 都是代码。</li>
+        <li><b>5. profile 不是策略开关。</b>dashboard、scheduled、apply、public Bay 都是独立配置。</li>
+        <li><b>6. 新业务不能自授 close 权限。</b>close rules 必须显式声明；没有声明就保持 open。</li>
+      </ul>
+      <div class="callout blue"><b>判断标准：</b>如果一个改动需要 target repo 加 secret、改 workflow 路由、或让模型决定“能不能写”，那它就已经越过了应守的边界。</div>
+    </section>
+
+    <section class="panel">
+      <h2>九、失败语义：边界断在哪里，怎么定位</h2>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>现象</th><th>边界位置</th><th>含义 / 动作</th></tr></thead>
+          <tbody>
+            <tr><td>receiver token 创建失败</td><td>App 安装</td><td>App 没装到 target，或 installation 无该仓库</td></tr>
+            <tr><td>dispatcher 警告后 exit 0</td><td>OIDC / Worker 4xx</td><td>确定性拒绝；App webhook 仍可兜底</td></tr>
+            <tr><td>dispatcher 报错并 fail</td><td>OIDC / Worker 5xx</td><td>可重跑；不要静默丢事件</td></tr>
+            <tr><td>Unsupported target repo</td><td>准入</td><td>不在 allowlist / 命中 deny / 无 generic fallback</td></tr>
+            <tr><td>没有 review comment</td><td>queue / publication</td><td>lease、artifact、publisher 或 drift 拒绝</td></tr>
+            <tr><td>close 没发生</td><td>apply guards</td><td>protected label、maintainer author、drift、规则不允许</td></tr>
+            <tr><td>非默认 base 的 PR 没走 OIDC</td><td>OIDC ref 绑定</td><td>正常；App webhook 路径覆盖</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout"><b>排障顺序：</b>先看 App 是否安装 → 再看 3 个 webhook 订阅 → 再看 dispatcher 文件名/OIDC 权限 → 再看 queue/lease → 最后看 publication/apply。</div>
+    </section>
+  </div>
+
+  <section class="panel" style="margin-top:12px">
+    <h2>十、源码地图：边界对应的文件和行</h2>
+    <p class="sub">下面这些文件是“事实源”；其他页面、dashboard、comment 都是投影。</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>文件 / 仓库</th><th>拥有什么</th><th>边界意义</th></tr></thead>
+        <tbody>
+          <tr><td><code>docs/orchestration.md</code></td><td>五条编排规则、thin workflow、deterministic checks</td><td>架构宪法</td></tr>
+          <tr><td><code>docs/target-repositories.md</code></td><td>两条 target 路径、generic fallback、Add One / Add Many</td><td>新业务接入手册</td></tr>
+          <tr><td><code>docs/target-dispatcher.md</code></td><td>OIDC direct intake、payload 白名单、失败语义</td><td>业务侧唯一 workflow 边界</td></tr>
+          <tr><td><code>config/target-repositories.json</code></td><td>profiles、generic_fallbacks、target_inventory</td><td>业务差异配置</td></tr>
+          <tr><td><code>src/repository-profiles.ts</code></td><td>profile 解析、promptNote / kindPromptNotes</td><td>业务提示词进入 prompt 的唯一入口</td></tr>
+          <tr><td><code>dashboard/exact-review-queue.ts</code></td><td>coalesce、debounce、lease、claim、capacity、supersede</td><td>队列权威</td></tr>
+          <tr><td><code>dashboard/worker.ts</code></td><td>fetch/router、webhook、OIDC intake、dashboard 路由</td><td>控制面入口</td></tr>
+          <tr><td><code>.github/workflows/review-plan.yml</code></td><td>scheduled 计划、manual item 选择</td><td>review lane 的 planner</td></tr>
+          <tr><td><code>.github/workflows/sweep.yml</code></td><td>exact review、publisher、apply</td><td>执行与写路径</td></tr>
+          <tr><td><code>.github/workflows/target-fanout.yml</code></td><td>批量 repo 接入 / 调度</td><td>多业务滚动接入</td></tr>
+          <tr><td><code>.github/actions/setup-codex/*</code></td><td>Codex 安装、read-only profile、网络 smoke</td><td>review 沙箱边界</td></tr>
+          <tr><td><code>src/clawsweeper-apply-*.ts</code></td><td>apply guards、close policy、source freshness</td><td>唯一写路径</td></tr>
+          <tr><td><code>docs/limits.md</code> + <code>config/automation-limits.json</code></td><td>128 / 80 / 64 / 32 / 194 / 130min</td><td>容量与预算边界</td></tr>
+          <tr><td><code>openclaw/clawsweeper-state</code></td><td>jobs / results / notifications / audit / dashboard source</td><td>状态投影与审计</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <details class="source">
+      <summary>源码摘录：dispatcher 的最小权限（docs/target-dispatcher.md）</summary>
+      <pre><code>permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    # job never checks out or executes pull request code</code></pre>
+    </details>
+    <details class="source">
+      <summary>源码摘录：generic fallback（config/target-repositories.json）</summary>
+      <pre><code>{
+  "owner": "openclaw",
+  "deny_repositories": ["openclaw/clawsweeper-state", "openclaw/.github"],
+  "allow_repo_name_pattern": "^[A-Za-z0-9_.-]+$",
+  "apply_close_rules": {
+    "issue": ["implemented_on_main"],
+    "pull_request": ["implemented_on_main", "mostly_implemented_on_main"]
+  }
+}</code></pre>
+    </details>
+    <details class="source">
+      <summary>源码摘录：只读 review 的 OIDC 绑定（docs/target-dispatcher.md）</summary>
+      <pre><code>Worker 只接受 token 证明的：
+- token 为 payload 的 target_repo 签发
+- run 由 issues / pull_request_target / issue_comment 触发
+- ref 是 refs/heads/&lt;target_branch&gt;
+- workflow 是该 repo 的 .github/workflows/clawsweeper-dispatch.yml
+其他 workflow、reusable caller、legacy payload 一律拒绝。</code></pre>
+    </details>
+  </section>
+
+  <div class="grid-2">
+    <section class="panel">
+      <h2>十一、新业务接入验收清单</h2>
+      <div class="checklist">
+        <div class="check"><strong>App 安装</strong><span class="pass">目标仓库可见 installation</span><br>不是 All repositories 的误装；token 能读目标 repo。</div>
+        <div class="check"><strong>Dispatcher</strong><span class="pass">canonical filename</span><br><code>clawsweeper-dispatch.yml</code>；只有 <code>contents:read</code> + <code>id-token:write</code>。</div>
+        <div class="check"><strong>Webhook</strong><span class="pass">3 个订阅</span><br>Issues、Pull requests、Issue comments 到 <code>/github/webhook</code>。</div>
+        <div class="check"><strong>首次事件</strong><span class="pass">dispatcher run 可见</span><br>open/edit/comment 后目标 repo 出现 run。</div>
+        <div class="check"><strong>队列</strong><span class="pass">有 exact review</span><br>Worker intake 成功，queue 中有该 item。</div>
+        <div class="check"><strong>发布</strong><span class="pass">一条 durable comment</span><br>marker-backed；重复事件原地更新。</div>
+        <div class="check"><strong>Apply 默认关闭</strong><span class="pass">close rules 为空或显式</span><br>新业务不因接入自动获得 close 权限。</div>
+        <div class="check"><strong>独立 opt-in</strong><span class="pass">dashboard / schedule / apply 分别配置</span><br>profile 不等于这些成员关系。</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>十二、对我们的映射（一句话）</h2>
+      <p class="sub">我们自建服务时，应该保留同一条边界，只替换实现。</p>
+      <ul class="rules">
+        <li><b>业务侧仍只做：</b>装 App、放 dispatcher（或 schedule）、配 webhook。</li>
+        <li><b>服务侧仍拥有：</b>准入、lease、sandbox、LLM、verify、publish、apply。</li>
+        <li><b>人仍保留：</b>approve / merge / close / security。</li>
+        <li><b>我们 v1 的差异：</b>用 Contents API CAS 代替 DO，用 bwrap 断网代替 allowlist proxy，用 schedule + workflow_dispatch 代替精确 webhook；边界不变。</li>
+        <li><b>不要复制：</b>把 routing 写进 target workflow、把写 token 给 reviewer、让模型决定 close。</li>
+      </ul>
+      <div class="callout green"><b>结论：</b>新业务接入的最小面是“App + dispatcher + webhook”；其余都应该留在服务侧。边界越薄，接入越可复制；边界越薄，越不能让业务侧持有凭证或策略判断。</div>
+    </section>
+  </div>
+
+  <footer class="footer">
+    <div><b>一句话总结：</b>ClawSweeper 的架构边界不是“代码在哪”，而是“谁拥有事实、谁拥有凭证、谁拥有写权限”。业务侧只提供身份、事件、代码和工具链；ClawSweeper 拥有队列、沙箱、校验、发布和 apply 守卫；人拥有策略授权与最终 merge，自动 close 只走确定性守卫允许的窄路径。</div>
+    <div class="src">来源：<code>docs/orchestration.md</code>、<code>docs/target-repositories.md</code>、<code>docs/target-dispatcher.md</code>、<code>docs/limits.md</code>、<code>README.md</code>、<code>config/target-repositories.json</code>、<code>config/automation-limits.json</code>、<code>dashboard/exact-review-queue.ts</code>、<code>dashboard/worker.ts</code>、<code>.github/actions/setup-codex/review-permissions.toml</code> · 源码快照 <code>d6179da</code> · 数值为生产默认值，可配置。</div>
+  </footer>
+</div>
+</body>
+</html>

@@ -1,0 +1,40 @@
+profile_version: 1
+community: mock-vllm-ascend
+repos: [mock-vllm/mock-vllm-ascend]
+
+review_scope: issues_only
+
+label_dimensions:
+  type: [bug, feature, docs]
+  priority: [p0, p1]
+  status: [needs-info, ready, blocked]
+
+verdict_labels:
+  actionable:       [type/bug, status/ready]
+  needs_info:       [status/needs-info]
+  likely_duplicate: []
+  needs_maintainer: [priority/p0]
+  out_of_scope:     [type/docs]
+
+close_policy: none
+label_actions: suggest_only
+protected_labels: [status/blocked]
+
+feedback:
+  enabled: true
+  reason_codes: [false_positive, false_negative, severity_mismatch, evidence_invalid]
+
+knowledge:
+  paths: [knowledge/]
+  freshness_days: 90
+
+dashboard:
+  dimensions: [repo, verdict, label, week]
+  slo:
+    review_latency_p95_minutes: 30
+    human_override_rate_max: 0.20
+
+prompt_note: |
+  This is the mock-vllm-ascend fixture. Expect CANN / torch_npu versions and a
+  concrete file/line reference for actionable findings. Never propose closing
+  the issue from the review step.

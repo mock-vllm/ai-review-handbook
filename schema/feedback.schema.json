@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "ai-review/feedback/v1",
+  "title": "Review feedback",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["review_id", "decision_id", "error_type", "reason_code", "reporter"],
+  "properties": {
+    "review_id": { "type": "string", "minLength": 1 },
+    "decision_id": { "type": "string", "minLength": 1 },
+    "community": { "type": "string" },
+    "error_type": {
+      "enum": [
+        "false_positive",
+        "false_negative",
+        "severity_over",
+        "severity_under",
+        "evidence_invalid",
+        "not_actionable",
+        "other"
+      ]
+    },
+    "reason_code": { "type": "string", "minLength": 1 },
+    "expected_verdict": { "type": "string" },
+    "actual_verdict": { "type": "string" },
+    "evidence": { "type": "array", "items": { "type": "string" } },
+    "reporter": { "type": "string", "minLength": 1 },
+    "reporter_role": { "enum": ["maintainer", "reviewer", "author", "bot"] },
+    "adjudication": { "enum": ["pending", "accepted", "rejected"] },
+    "created_at": { "type": "string", "format": "date-time" }
+  }
+}
