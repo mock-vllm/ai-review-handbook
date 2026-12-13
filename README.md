@@ -24,6 +24,7 @@
 | 6 | [05-onboarding-kit](docs/05-onboarding-kit.md) | 模板、填写指导、校验器怎么配套 |
 | 7 | [06-boundary-rules](docs/06-boundary-rules.md) | 六条硬规则和失败语义 |
 | 8 | [07-business-conversation](docs/07-business-conversation.md) | 怎么和业务讲这套机制 |
+| 9 | [08-workflow-labels](docs/08-workflow-labels.md) | 工作流涉及的全部标签含义、映射规则与评论字段速查 |
 
 ## 一页结论
 
