@@ -25,6 +25,7 @@
 | 7 | [06-boundary-rules](docs/06-boundary-rules.md) | 六条硬规则和失败语义 |
 | 8 | [07-business-conversation](docs/07-business-conversation.md) | 怎么和业务讲这套机制 |
 | 9 | [08-workflow-labels](docs/08-workflow-labels.md) | 工作流涉及的全部标签含义、映射规则与评论字段速查 |
+| 10 | [09-vllm-ascend-community-briefing-and-onboarding](docs/09-vllm-ascend-community-briefing-and-onboarding.md) | `vllm-ascend` 社区进展汇报、722 单痛点基线、实时看板导览与 5 步接入教程 |
 
 ## 一页结论
 

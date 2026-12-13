@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — 2026-12-13
+
+- Added [`docs/09-vllm-ascend-community-briefing-and-onboarding.md`](docs/09-vllm-ascend-community-briefing-and-onboarding.md):
+  community briefing and step-by-step onboarding tutorial for
+  `vllm-project/vllm-ascend`, linking the 90-day 722-closed-issue baseline,
+  live smoke test results, the 4-page GitHub Pages dashboard, three-phase
+  rollout gates, and 5-step minimal-permission onboarding instructions.
+
 ## 0.2.0 — 2026-12-13
 
 - Added [`docs/08-workflow-labels.md`](docs/08-workflow-labels.md): complete
