@@ -1,101 +1,190 @@
-taxonomy_version: "2026-11-30"
+taxonomy_version: "2026-12-14"
 
 dimensions:
-  - id: type
-    name: 类型
+  - id: routing
+    name: 分流路由
     required: true
   - id: priority
     name: 优先级
     required: false
-  - id: status
-    name: 状态
-    required: true
+  - id: impact
+    name: Issue 影响面
+    required: false
+  - id: guard
+    name: 人工控制与保护
+    required: false
 
 labels:
-  - id: type/bug
-    dimension: type
-    name: Bug
-    meaning: 可复现的功能缺陷
-    examples: ["Batched decode 返回错误 token"]
-    aliases: [bug]
-    exclusive_with: [type/feature, type/docs]
-    transitions: [status/needs-info -> status/ready]
+  - id: ai-review:actionable
+    dimension: routing
+    name: Actionable
+    meaning: 证据充分、根因明确，可直接排期修复的有效缺陷
+    examples: ["Batched decode 丢 block_tables，定位到源码行号"]
+    aliases: []
+    exclusive_with:
+      - ai-review:needs-info
+      - ai-review:likely-duplicate
+      - ai-review:maintainer
+      - ai-review:out-of-scope
+    transitions: [ai-review:needs-info -> ai-review:actionable]
     protected: false
     bot_mutable: true
 
-  - id: type/feature
-    dimension: type
-    name: Feature
-    meaning: 新功能或能力请求
-    examples: ["支持 MindIE backend"]
-    aliases: [enhancement]
-    exclusive_with: [type/bug, type/docs]
+  - id: ai-review:needs-info
+    dimension: routing
+    name: Needs info
+    meaning: 缺少昇腾芯片型号、CANN/torch_npu 版本、启动参数或报错日志
+    examples: ["仅写跑不通，无复现环境与堆栈"]
+    aliases: []
+    exclusive_with:
+      - ai-review:actionable
+      - ai-review:likely-duplicate
+      - ai-review:maintainer
+      - ai-review:out-of-scope
+    transitions: [ai-review:needs-info -> ai-review:actionable]
+    protected: false
+    bot_mutable: true
+
+  - id: ai-review:likely-duplicate
+    dimension: routing
+    name: Likely duplicate
+    meaning: 与仓内已有开放 Issue/PR 同根因重复，或已在主干修复
+    examples: ["PR #383 与已有开放 PR #327 修改相同根因"]
+    aliases: []
+    exclusive_with:
+      - ai-review:actionable
+      - ai-review:needs-info
+      - ai-review:maintainer
+      - ai-review:out-of-scope
     transitions: []
     protected: false
     bot_mutable: true
 
-  - id: type/docs
-    dimension: type
-    name: Docs
-    meaning: 文档、示例或说明问题
-    examples: ["文档缺少环境变量说明"]
-    aliases: [documentation]
-    exclusive_with: [type/bug, type/feature]
+  - id: ai-review:maintainer
+    dimension: routing
+    name: Needs maintainer
+    meaning: 需核心维护者做产品范围、架构权衡、安全边界或高风险 PR 裁决
+    examples: ["安全漏洞上报、架构 RFC、高风险重构 PR"]
+    aliases: []
+    exclusive_with:
+      - ai-review:actionable
+      - ai-review:needs-info
+      - ai-review:likely-duplicate
+      - ai-review:out-of-scope
     transitions: []
     protected: false
     bot_mutable: true
 
-  - id: priority/p0
+  - id: ai-review:out-of-scope
+    dimension: routing
+    name: Out of scope
+    meaning: 明确超出 vllm-ascend 仓库职责或源码已证伪无法复现
+    examples: ["纯外部部署环境问题或指向不存在的代码路径"]
+    aliases: []
+    exclusive_with:
+      - ai-review:actionable
+      - ai-review:needs-info
+      - ai-review:likely-duplicate
+      - ai-review:maintainer
+    transitions: []
+    protected: false
+    bot_mutable: true
+
+  - id: priority:p0
     dimension: priority
     name: P0
-    meaning: 阻塞发布或广泛影响
-    examples: ["服务无法启动"]
-    aliases: []
-    exclusive_with: [priority/p1]
+    meaning: 紧急阻断：静默精度崩坏、安全边界绕过或核心服务挂死
+    examples: ["全量模型静默精度归零"]
+    aliases: [P0]
+    exclusive_with: [priority:p1, priority:p2, priority:p3]
     transitions: []
     protected: false
     bot_mutable: true
 
-  - id: priority/p1
+  - id: priority:p1
     dimension: priority
     name: P1
-    meaning: 重要但不阻塞
-    examples: ["主要功能异常"]
-    aliases: []
-    exclusive_with: [priority/p0]
+    meaning: 高优回归或主路径缺陷
+    examples: ["已支持主力模型推理崩溃或 GSM8K 精度骤降"]
+    aliases: [P1]
+    exclusive_with: [priority:p0, priority:p2, priority:p3]
     transitions: []
     protected: false
     bot_mutable: true
 
-  - id: status/needs-info
-    dimension: status
-    name: Needs info
-    meaning: 缺少版本、日志、复现步骤
-    examples: ["没有 CANN 版本"]
-    aliases: [needs-info]
-    exclusive_with: [status/ready]
-    transitions: [status/needs-info -> status/ready]
+  - id: priority:p2
+    dimension: priority
+    name: P2
+    meaning: 常规缺陷或局部边界问题
+    examples: ["特定参数组合触发的性能退化"]
+    aliases: [P2]
+    exclusive_with: [priority:p0, priority:p1, priority:p3]
+    transitions: []
     protected: false
     bot_mutable: true
 
-  - id: status/ready
-    dimension: status
-    name: Ready
-    meaning: 信息完整，可以进入处理
-    examples: ["有复现步骤和版本"]
-    aliases: [ready]
-    exclusive_with: [status/needs-info]
-    transitions: [status/ready -> status/blocked]
+  - id: priority:p3
+    dimension: priority
+    name: P3
+    meaning: 低风险清理、文档或探索性需求
+    examples: ["文档示例修正或注释清理"]
+    aliases: [P3]
+    exclusive_with: [priority:p0, priority:p1, priority:p2]
+    transitions: []
     protected: false
     bot_mutable: true
 
-  - id: status/blocked
-    dimension: status
-    name: Blocked
-    meaning: 被外部依赖或安全审查阻塞
-    examples: ["等待安全审查"]
-    aliases: [blocked]
-    exclusive_with: [status/ready]
-    transitions: [status/blocked -> status/ready]
+  - id: impact:accuracy
+    dimension: impact
+    name: Accuracy
+    meaning: 输出精度、量化数值偏差或 NaN/Inf 问题
+    examples: ["W8A8 MLA quant_bias 未生效导致精度掉点"]
+    aliases: []
+    exclusive_with: []
+    transitions: []
+    protected: false
+    bot_mutable: true
+
+  - id: impact:crash-hang
+    dimension: impact
+    name: Crash or hang
+    meaning: NPU/HCCL/aclnn 崩溃、死锁挂死或启动失败
+    examples: ["aclnn 算子报错或分布式通信超时"]
+    aliases: []
+    exclusive_with: []
+    transitions: []
+    protected: false
+    bot_mutable: true
+
+  - id: impact:security
+    dimension: impact
+    name: Security
+    meaning: 安全边界、凭据或供应链风险
+    examples: ["环境变量路径校验绕过"]
+    aliases: []
+    exclusive_with: []
+    transitions: []
+    protected: false
+    bot_mutable: true
+
+  - id: ai-review:skip
+    dimension: guard
+    name: Skip AI review
+    meaning: 人工免评开关，打上后服务跳过该 Issue/PR 且不再更新
+    examples: ["维护者已人工接管"]
+    aliases: []
+    exclusive_with: []
+    transitions: []
+    protected: true
+    bot_mutable: false
+
+  - id: guard:security
+    dimension: guard
+    name: Security protected
+    meaning: 安全保护标签，禁止建议自动关闭或进入自动修复队列
+    examples: ["负责任漏洞披露单"]
+    aliases: [security]
+    exclusive_with: []
+    transitions: []
     protected: true
     bot_mutable: false

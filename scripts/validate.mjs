@@ -51,7 +51,7 @@ const REASON_CODES = [
   "not_actionable",
   "other",
 ];
-const LABEL_ID = /^[a-z0-9-]+\/[a-z0-9-]+$/;
+const LABEL_ID = /^[a-z0-9-]+[:/][a-z0-9-]+$/;
 const REPO_ID = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 const errors = [];

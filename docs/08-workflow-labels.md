@@ -4,7 +4,7 @@
 
 ---
 
-## 一、一图看懂：工作流里的 5 类标签与权限边界
+## 一、一图看懂：工作流里的 3 类标签与权限边界
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
@@ -22,9 +22,6 @@
 ├────────────────────────────────────────────────────────────────────────────┤
 │ 3. 目标仓原有业务标签（vllm-ascend 社区维护，Bot 只读参考、绝不修改）          │
 │    • bug / RFC / feature request / triaged / wait-feedback / deepseek ...  │
-├────────────────────────────────────────────────────────────────────────────┤
-│ 4. 上游 ClawSweeper 保留标签（Prompt/Schema 中提及，当前 Phase 2 未自动写入） │
-│    • maturity:stable / clawsweeper:* / status: 📣 needs proof / proof:*    │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -50,7 +47,7 @@
 | `ai-review:out-of-scope` | 灰 `#6c757d` | **超出本仓库职责范围或源码已证伪无法复现**。 | `closeReason` 为 `not_actionable_in_repo` 或 `cannot_reproduce`（且不需要维护者产品裁决）。 | 指向不存在文件、纯上游 vLLM 核心问题或外部部署环境问题 |
 
 > **为什么 `#4`（Feature）评论里建议 `close (not_actionable_in_repo)`，但打的是 `ai-review:maintainer` 而不是 `ai-review:out-of-scope`？**  
-> 因为按照 ClawSweeper 规则，产品/范围类拒绝（`not_actionable_in_repo`、`unconfirmed_product_direction`、`unsponsored_feature_request`）**必须设置 `maintainerDecision.required: true`**，交由维护者拍板，不能由 Bot 越权定性。确定性投影层优先检查 `maintainerDecision.required == true`，因此优先打 `ai-review:maintainer` 提醒维护者介入。
+> 因为按照确定性权限守卫规则，产品/范围类拒绝（`not_actionable_in_repo`、`unconfirmed_product_direction`、`unsponsored_feature_request`）**必须设置 `maintainerDecision.required: true`**，交由维护者拍板，不能由 Bot 越权定性。确定性投影层优先检查 `maintainerDecision.required == true`，因此优先打 `ai-review:maintainer` 提醒维护者介入。
 
 ---
 
@@ -183,27 +180,23 @@
 
 ### 5.4 `itemCategory`（条目大类）
 
-`bug`（缺陷）· `regression`（回归）· `feature`（新功能）· `docs`（文档）· `cleanup`（清理）· `support`（使用支持）· `admin`（仓库管理）· `security`（安全）· `unclear`（不明确）· `skill`（上游 schema 遗留，vllm-ascend 场景不使用）。
+`bug`（缺陷）· `regression`（回归）· `feature`（新功能）· `docs`（文档）· `cleanup`（清理）· `support`（使用支持）· `admin`（仓库管理）· `security`（安全）· `unclear`（不明确）。
+
+### 5.5 PR 评审专属字段（原生融合 `.github/agent-review`）
+
+针对 Pull Request，评论卡片除上述公共字段外，还会展示以下结构化审查维度：
+
+| 字段 | 含义 | 说明 |
+| --- | --- | --- |
+| **补丁正确性**（`overallCorrectness`） | `patch is correct` / `patch is incorrect` | 基于本地源码树与跨文件调用链核验后的整体代码正确性判定 |
+| **PR 综合评级**（`prRating`） | **Tier A / B / C / D**（拆分为 `Patch` 质量 + `Proof` 实测证明） | 区分“补丁代码本身质量高（如 Patch A）”与“缺少 NPU/CI 实测证明（如 Proof C）” |
+| **命中 L2 规则域**（`matchedDomains`） | 如 `model-execution`、`triton`、`patch`、`speculative-decoding`、`ci`、`release-note` 等 | 由 `.github/agent-review/domains.yaml` 的路径 glob 确定性匹配生成 |
+| **代码缺陷与规则发现**（`reviewFindings`） | `🔴 MUST-FIX` / `🟡 SHOULD-FIX` / `⚪ NIT` + 文件行号 + **规则 ID 直链** | 每条 `ruleId`（如 `general#state-lifecycle`、`L1#no-item-sync`、`L2-exec#310p-parity`）均受 Schema 枚举强约束，并附带指向仓内 `.github/agent-review/` 对应行的点击链接 |
+| **确定性静态预检信号**（折叠区） | 如 `L1#no-new-env-vars`、`L1#no-item-sync`、`L1#patch-justified`、`L2-exec#310p-parity`、`L1#release-note` | 模型运行前由确定性脚本扫描 PR diff 自动触发，强制交由 Agent 核查并在评审中显式回应 |
 
 ---
 
-## 六、上游 ClawSweeper 保留标签 & 仓库原有标签说明
-
-### 6.1 上游 ClawSweeper 保留标签（当前 Phase 2 **未启用自动打标**）
-
-在 vendored Prompt 和 Schema 中保留了一批源自上游 ClawSweeper 的流程标签，**当前版本不会自动写入 GitHub**，仅在目标仓库人工打上时被模型作为上下文参考；后续可按 `vllm-ascend` 运营需要决定是否启用或彻底删除：
-
-| 标签 | 上游含义 | 当前状态 |
-| --- | --- | --- |
-| `maturity:stable` | 标记已定型稳定接口（M4/M5）的契约破坏 | Schema 保留，Phase 2 不自动打标 |
-| `clawsweeper:human-review` / `manual-only` | 标记人工接管，禁止自动修复或自动关闭 | 未启用（待 Phase 3/4 评估） |
-| `clawsweeper:autofix` / `automerge` | 标记允许自动修复 PR / 自动合入 | 未启用（高风险，暂不计划开启） |
-| `clawsweeper:linked-pr-open` | 标记已有未合入关联 PR | 未启用 |
-| `status: 📣 needs proof` / `triage: needs-real-behavior-proof` | PR 缺少实跑证据的催促状态 | 未启用 |
-| `status: ⏳ waiting on author` | 等待 PR 作者响应 | 未启用（`vllm-ascend` 已有 `wait-feedback`） |
-| `proof: sufficient` / `proof: override` | 人工确认 PR 证据充分或豁免证据要求 | 未启用 |
-
-### 6.2 `vllm-ascend` 目标仓原有人工业务标签（Bot 只读参考、绝不修改）
+## 六、`vllm-ascend` 目标仓原有人工业务标签（Bot 只读参考、绝不修改）
 
 Bot 在阅读 Issue/PR 上下文时会参考以下仓库原生标签，但**不会对其进行任何增删**：
 

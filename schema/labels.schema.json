@@ -29,7 +29,7 @@
         "additionalProperties": false,
         "required": ["id", "dimension", "name", "meaning", "protected", "bot_mutable"],
         "properties": {
-          "id": { "type": "string", "pattern": "^[a-z0-9-]+/[a-z0-9-]+$" },
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+[:/][a-z0-9-]+$" },
           "dimension": { "type": "string" },
           "name": { "type": "string", "minLength": 1 },
           "meaning": { "type": "string", "minLength": 1 },

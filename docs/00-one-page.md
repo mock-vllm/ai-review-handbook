@@ -37,11 +37,11 @@
 
 ## 新业务接入 5 步
 
-1. 安装 GitHub App 到目标仓库。
-2. 放 canonical dispatcher workflow（OIDC，无 ClawSweeper secret）。
-3. 配置 Issues / Pull requests / Issue comments 三个 webhook 订阅。
-4. 用一个 issue/PR 做 smoke：事件 → 队列 → review → 一条 durable comment。
-5. 需要自定义时再加 `profile.yaml` / `labels.yaml` / `knowledge/*.md`。
+1. 确认社区配置档（审查范围、分流标签映射与保护标签）。
+2. 可选补充模块知识或直接复用仓库内现有 `.github/CODEOWNERS` 与 `.github/agent-review/` 规则库。
+3. 安装 AI Review GitHub App 到目标仓库（**主仓无需配置任何 LLM API Key 或服务密钥，也无需改动主仓 workflow**；Phase 1 仅授只读权限）。
+4. 在少量真实 Issue/PR 上做 Phase 1 影子试跑（`dry_run=true`，主仓零写入），在实时看板抽检效果。
+5. 抽检达标后按需开放 Phase 2 评论与白名单标签回写（仍**绝不自动关单或合入**）。
 
 ## 业务只需要做的 8 个决定
 

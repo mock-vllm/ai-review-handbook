@@ -1,24 +1,24 @@
-profile_version: 1
+profile_version: 2
 community: mock-vllm-ascend
 repos: [mock-vllm/mock-vllm-ascend]
 
-review_scope: issues_only
+review_scope: both
 
 label_dimensions:
-  type: [bug, feature, docs]
-  priority: [p0, p1]
-  status: [needs-info, ready, blocked]
+  routing: [actionable, needs-info, likely-duplicate, maintainer, out-of-scope]
+  priority: [p0, p1, p2, p3]
+  impact: [accuracy, crash-hang, security]
 
 verdict_labels:
-  actionable:       [type/bug, status/ready]
-  needs_info:       [status/needs-info]
-  likely_duplicate: []
-  needs_maintainer: [priority/p0]
-  out_of_scope:     [type/docs]
+  actionable:       [ai-review:actionable]
+  needs_info:       [ai-review:needs-info]
+  likely_duplicate: [ai-review:likely-duplicate]
+  needs_maintainer: [ai-review:maintainer]
+  out_of_scope:     [ai-review:out-of-scope]
 
 close_policy: none
-label_actions: suggest_only
-protected_labels: [status/blocked]
+label_actions: add_and_remove_allowlisted
+protected_labels: [ai-review:skip, guard:security]
 
 feedback:
   enabled: true
@@ -31,10 +31,10 @@ knowledge:
 dashboard:
   dimensions: [repo, verdict, label, week]
   slo:
-    review_latency_p95_minutes: 30
+    review_latency_p95_minutes: 25
     human_override_rate_max: 0.20
 
 prompt_note: |
-  This is the mock-vllm-ascend fixture. Expect CANN / torch_npu versions and a
-  concrete file/line reference for actionable findings. Never propose closing
-  the issue from the review step.
+  Mirror validation profile for vllm-ascend (Issues + PRs). Automatically loads
+  .github/CODEOWNERS and trusted main .github/agent-review/ rules. Never close
+  issues/PRs automatically; route security items exclusively to ai-review:maintainer.
