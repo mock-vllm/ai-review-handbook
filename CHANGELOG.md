@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — 2026-12-16
+
+- Adopted official **`infra-sieve`** bot brand (`infra-sieve[bot]`) and **`/sieve`** Maintainer negative feedback command loop.
+- Added comprehensive business onboarding & operations guide [`docs/GUIDE.md`](docs/GUIDE.md) covering:
+  - The 4 declarative community configuration files (`profile.json`, `labels.json`, `prechecks.json`, and target-repo `.github/agent-review/` soft rules + `context/issue-triage.md`) enabling zero-code onboarding for additional communities (e.g. PyTorch).
+  - Default English output (`language: en | zh`), label quick reference, rule authoring/lifecycle governance, and `/sieve wrong|partial [category] <reason>` two-stage Maintainer authorization + zero-spam receipt (`👀` -> `🚀`).
+- Synced `README.md`, `docs/00-one-page.md`, `docs/07-faq.md`, `docs/08-workflow-labels.md`, and `docs/09-vllm-ascend-community-briefing-and-onboarding.md` with the latest 263-item real-repo evaluation (192 Open Issues + 71 Open PRs), Corporate Clean dashboard, and unified `👍 / 👀 / 👎` + `/sieve` feedback conventions.
+
 ## 0.4.0 — 2026-12-14
 
 - Business-ready cleanup for `vllm-ascend` community review:

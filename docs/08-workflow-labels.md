@@ -1,6 +1,8 @@
-# 工作流标签全景手册（vLLM-Ascend）
+# 工作流标签全景手册（`infra-sieve` · vLLM-Ascend）
 
-本文档完整梳理 AI Review 工作流（`ai-review-service` + `vllm-ascend`）涉及的**全部标签**、它们的精确含义、自动打标规则、权限边界，以及评审评论卡片中与标签配套的关键字段。
+本文档完整梳理 **`infra-sieve`**（`infra-sieve[bot]`）在 `vllm-ascend` 场景下涉及的**全部标签**、它们的精确含义、自动打标规则、权限边界，以及评审评论卡片中的配套字段。
+
+> **声明式配置说明**：以下所有标签定义、配色、描述、保护清单与路径风险映射均已抽离至社区配置文件 **`labels.json`**（优先读取目标仓 `origin/main` 下的 `.github/agent-review/labels.json`，兜底使用服务仓 `config/communities/vllm-ascend/labels.json`），运行时动态编译进 JSON Schema，新社区可直接按 [GUIDE.md](GUIDE.md) 自定义，无需改服务代码。
 
 ---
 
@@ -207,12 +209,23 @@ Bot 在阅读 Issue/PR 上下文时会参考以下仓库原生标签，但**不�
 
 ---
 
-## 七、常见问题（FAQ）
+## 七、服务侧 `/sieve` 负反馈自动建单标签（仅存于服务仓，不污染目标仓）
+
+当 Maintainer 在目标仓回复 `/sieve wrong [category] <reason>` 或 `/sieve partial [category] <reason>` 后，服务在自身仓库（`mock-vllm/ai-review-service`）自动创建标准化 Badcase Issue 并自动附加以下标签，供周度规则库迭代与看板聚类：
+
+| 标签 | 含义 |
+| --- | --- |
+| `infra-sieve:badcase` | 标识该单由 Maintainer `/sieve` 负反馈自动生成 |
+| `badcase:wrong` / `badcase:partial` | 负反馈严重度（完全不准确 vs 部分准确/需微调） |
+| `badcase:decision` / `badcase:label` / `badcase:rule` / `badcase:evidence` / `badcase:missing` / `badcase:general` | 错因归类（分流错 / 标签错 / PR 规则误报 / 源码证据错 / 漏报 / 通用） |
+
+---
+
+## 八、常见问题（FAQ）
 
 1. **人工改了 Bot 打的 `P1` 或 `ai-review:*` 标签，下次重跑会被改回去吗？**  
-   会。Bot 管理的 4 组标签（`ai-review:*`、`P0`–`P3`、`impact:*`、`merge-risk:*`）在重跑时会按最新评审结果差量同步。如果希望人工定论不被后续重跑覆盖，给该条目加上 `ai-review:skip` 即可。
+   会。Bot 管理的标签组（由 `labels.json` 的 `managed_prefixes` 与标签目录声明）在重跑时会按最新评审结果差量同步。如果希望人工定论不被后续重跑覆盖，给该条目加上 `ai-review:skip` 即可。
 2. **为什么仓库里同时存在 `bug` 和 `ai-review:actionable` / `impact:accuracy`？**  
    职责不同：`bug` 是社区作者或维护者打的**问题类型**；`ai-review:*` 是 AI 给出的**分流建议**（可直接修 / 缺信息 / 重复 / 找维护者）；`impact:*` 是**业务影响维度**（精度 / 崩溃 / 性能 / 显存）。三者正交，互不覆盖。
 3. **怎么调整或裁剪这套标签？**  
-   - 调整 `ai-review:*` 分流标签名：修改 `ai-review-service/config/profiles/<repo>.json` 的 `verdict_labels`；
-   - 调整 `impact:*` / `merge-risk:*` 枚举：同步修改 `ai-review-service/schema/decision.schema.json`、`src/review/publish.ts` 的 `LABEL_CATALOG`、本文档以及 `schema/CHANGES.md`，并运行 `npm test`（含防漂移校验）。
+   无需改动服务代码或手改 JSON Schema：直接修改社区 `labels.json`（放在目标仓 `<rules_dir>/labels.json` 或服务仓 `config/communities/<community>/labels.json`）中的 `verdict_labels`、`priority_labels`、`impact_labels`、`merge_risk_labels`、`protected_labels` 与 `deterministic_merge_risks`，合并到 `main` 后运行时自动编译生效。

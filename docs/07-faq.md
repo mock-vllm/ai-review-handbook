@@ -18,8 +18,9 @@
 
 **不仅不冲突，而且原生兼容并增强。**
 
-- 如果目标仓库已经维护了 `.github/agent-review/`（如 `vllm-ascend` 的 `domains.yaml`、`context/architecture.md`、`prompts/common_rules.md` 以及 `L0/L1/L2` checklist），服务会自动从受信任的基线分支（`origin/main`）编译整套规则库。
-- 所有合法的 `ruleId`（如 `general#state-lifecycle`、`L1#no-new-env-vars`、`L2-exec#310p-parity`）会动态注入 JSON Schema 强枚举约束，防止模型编造不存在的规则号；同时在模型运行前先执行确定性静态预检，并在评论中生成指向对应规则文件的精确行号直链。
+- 如果目标仓库已经维护了 `.github/agent-review/`（如 `vllm-ascend` 的 `domains.yaml`、`context/architecture.md`、`prompts/common_rules.md` 以及 `L0/L1/L2` checklist），`infra-sieve` 会自动从受信任的基线分支（`origin/main`）编译整套规则库。
+- 所有合法的 `ruleId`（如 `general#state-lifecycle`、`L1#no-new-env-vars`、`L2-exec#310p-parity`）与 `labels.json` 标签词典会动态注入 JSON Schema 强枚举约束，防止模型编造不存在的规则号或标签；同时在模型运行前先按 `prechecks.json` 执行声明式静态预检，并在评论中生成指向对应规则文件的精确行号直链。
+- 业务还可在 `<rules_dir>/context/issue-triage.md`、`labels.json`、`prechecks.json` 中通过普通 PR 自主维护规则与标签，详见 [GUIDE.md](GUIDE.md)。
 
 ---
 
@@ -34,30 +35,32 @@
 
 ## 4. 如果某条评论不准确或产生误报，怎么反馈、怎么纠偏？
 
-有两条最轻量的反馈通道：
+提供三条极简、零跳转的反馈与控制通道：
 
-1. **直接在 Bot 评论下点 Emoji Reaction**：
-   - `👍`（准确 / 有帮助）
-   - `👀` 或 `😕`（部分准确 / 需微调）
-   - `👎`（不准确 / 误报）
-   - 线上看板每 4 小时自动拉取 Reaction 统计，计算 **Maintainer 认可准确率** 并将 `👎` 自动归集进 **Badcase 诊断闭环**。
-2. **单条免评或人工接管**：
+1. **1 秒表情打分（统计整体准确率）**：直接在 `infra-sieve` 评论左下角点击 Reaction：
+   - `👍`（准确可用，1.0 分）
+   - `👀`（部分准确 / 需局部微调，0.5 分）
+   - `👎`（不准确 / 误报，0.0 分）
+2. **3 秒 `/sieve` 斜杠命令（精准记录错因，仅限 Maintainer 触发）**：直接在原 Issue/PR 评论区回复：
+   ```text
+   /sieve wrong [decision|label|rule|evidence|missing] <具体错因或改进建议>
+   /sieve partial [decision|label|rule|evidence|missing] <局部微调建议>
+   ```
+   - **严格权限控制**：服务端两段式核验仓库 `admin` / `maintain` / `write` 权限，外部普通用户回复 `/sieve` 会被**完全静默忽略**。
+   - **零刷屏回执**：受理贴 `👀`、完成贴 `🚀`，**绝不在目标仓新发多余回复**；后端自动抓取评审上下文并在服务仓建立标准化 Badcase Issue，同时自动计入看板准确率（`wrong` 等价 `👎`、`partial` 等价 `👀`）并置顶进入「质量对齐与坏例闭环」页。
+3. **单条免评或人工接管**：
    - 给任意 Issue/PR 打上 `ai-review:skip` 标签，Bot 立即跳过且后续重跑不再覆盖该条评论与标签。
 
 ---
 
-## 5. 接入后业务方需要维护多少配置？
+## 5. 接入后业务方需要维护多少配置？是否支持英文和中文？
 
-默认开箱即用；如需自定义，社区只需决定以下 8 项业务策略（其余由服务校验和运行）：
+默认开箱即用（默认输出**英文**，可通过 Profile `"language": "en" | "zh"` 切换）。如需自定义，社区只需维护 4 份声明式配置（详见 [GUIDE.md](GUIDE.md)）：
 
-1. **审查范围**：仅 Issue、仅 PR，还是 Issue + PR 均开启；
-2. **标签维度与命名**：沿用默认 `ai-review:*` / `impact:*` / `merge-risk: 🚨 *`，或映射到社区指定标签；
-3. **分流结论映射**：5 类结论（可修复 / 缺信息 / 疑似重复 / 需维护者 / 超范围）分别对应什么标签；
-4. **关单策略**：默认 `none`（仅建议、永不自动关闭）；
-5. **写入模式**：影子试跑（`dry_run=true`）或评论 + 白名单辅标（`dry_run=false`）；
-6. **保护标签**：明确哪些标签（如 `security`、`release-blocker`）绝对受保护；
-7. **知识库来源**：自动复用 `.github/CODEOWNERS`、`.github/agent-review/` 及可选模块联络人表；
-8. **验收门禁**：确认 Phase 1 → Phase 2 的抽检样本量与人工改标率阈值。
+1. **`profile.json`**：审查范围（`issue`/`pr`）、语言（`en`/`zh`）、跳审标签、`/sieve` 权限与白名单；
+2. **`labels.json`**：5 类分流标签、优先级、影响面/合入风险标签、受保护标签与路径风险映射；
+3. **`prechecks.json`**：声明式确定性静态预检（新增行正则、高危目录触碰、伴随文件检查）；
+4. **`.github/agent-review/`**：原生 PR `L0`/`L1`/`L2` 软规则、`domains.yaml` 与 `context/issue-triage.md` 领域知识。
 
 ---
 

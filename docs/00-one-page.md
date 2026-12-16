@@ -35,13 +35,13 @@
 - **反馈需仲裁**：未经业务确认的反馈只进观察池，不进校准集。
 - **看板是投影**：指标口径由服务定义，事实以 ledger / decision 为准。
 
-## 新业务接入 5 步
+## 新业务接入 5 步（详细配置见 [`GUIDE.md`](GUIDE.md)）
 
-1. 确认社区配置档（审查范围、分流标签映射与保护标签）。
-2. 可选补充模块知识或直接复用仓库内现有 `.github/CODEOWNERS` 与 `.github/agent-review/` 规则库。
-3. 安装 AI Review GitHub App 到目标仓库（**主仓无需配置任何 LLM API Key 或服务密钥，也无需改动主仓 workflow**；Phase 1 仅授只读权限）。
+1. 确认 4 份声明式社区配置（`profile.json` 运行开关、`labels.json` 标签与路径风险、`prechecks.json` 静态预检、以及目标仓 `.github/agent-review/` 软规则与知识库）。
+2. 直接复用仓库内现有 `.github/CODEOWNERS` 与 `.github/agent-review/` 规则库（评审时强制只从 `origin/main` 受信任基线加载，防 PR 改规则注入）。
+3. 安装 `infra-sieve` GitHub App 到目标仓库（**主仓无需配置任何 LLM API Key 或服务密钥，也无需改动主仓 CI**；Phase 1 仅授只读权限）。
 4. 在少量真实 Issue/PR 上做 Phase 1 影子试跑（`dry_run=true`，主仓零写入），在实时看板抽检效果。
-5. 抽检达标后按需开放 Phase 2 评论与白名单标签回写（仍**绝不自动关单或合入**）。
+5. 抽检达标后开启 Phase 2 灰度投影（默认英文评论 + 白名单辅标，仍**绝不自动关单或合入**），Maintainer 通过 `👍`/`👀`/`👎` 与 `/sieve wrong <reason>` 持续纠偏收敛。
 
 ## 业务只需要做的 8 个决定
 

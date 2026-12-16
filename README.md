@@ -1,28 +1,30 @@
-# AI Review Handbook
+# `infra-sieve` AI Review Handbook
 
-面向社区 Maintainer 与服务研发的 AI Review 协作手册：讲清楚 **业务、契约、服务** 三层权责边界、标签与评论体系、`vllm-ascend` 当前实测进展与 5 步接入指南。
+面向开源社区 Maintainer 与服务研发的 **`infra-sieve`**（`infra-sieve[bot]`）协作手册：一站式讲清楚 **4 份声明式配置、标签与评论体系、社区规则接入、`/sieve` 负反馈闭环**，以及 `vllm-ascend` 的真实代码库实测进展。
 
-> **在线实时看板**：**[https://mock-vllm.github.io/ai-review-dashboard/](https://mock-vllm.github.io/ai-review-dashboard/)**（每 4 小时自动刷新；浏览 [mock-vllm-ascend](https://github.com/mock-vllm/mock-vllm-ascend) 上的 AI 评论时，直接点 `👍` / `😕` / `👎` 即可参与准确率计分）
+> **在线实时看板（Corporate Clean 版）**：**[https://mock-vllm.github.io/ai-review-dashboard/](https://mock-vllm.github.io/ai-review-dashboard/)**（每 4 小时自动刷新；浏览 [mock-vllm-ascend](https://github.com/mock-vllm/mock-vllm-ascend) 上的英文 AI 评论时，可直接点 `👍` / `👀` / `👎` 计分，Maintainer 也可回复 `/sieve wrong <reason>` 自动沉淀 Badcase）
 
 ---
 
 ## 按角色快速阅读
 
-### 1. 社区 Maintainer / 业务方（建议先看这 4 篇）
+### 1. 社区 Maintainer / 业务方（★ 优先看第 1 篇总指南）
 
 | 顺序 | 文档 | 回答的核心问题 |
 |---|---|---|
-| 1 | [00-one-page](docs/00-one-page.md) | **3 分钟一页看懂**：三层分工、四条安全边界、5 步接入 |
-| 2 | [09-vllm-ascend-community-briefing-and-onboarding](docs/09-vllm-ascend-community-briefing-and-onboarding.md) | **`vllm-ascend` 进展与接入指南**：722 单社区痛点基线、29 条真实代码库实测案例（含原生融合 `.github/agent-review` 的 PR 预审）、三阶段准入门禁与实操接入 |
-| 3 | [08-workflow-labels](docs/08-workflow-labels.md) | **标签与评论字段速查**：`ai-review:*`、`P0`–`P3`、`impact:*`、`merge-risk: 🚨 *`、PR 评级与规则 ID 直链说明 |
-| 4 | [07-faq](docs/07-faq.md) | **常见问题解答（FAQ）**：安全边界、与 `.github/agent-review` 的关系、Emoji 纠偏与 30 秒熔断 |
+| ★ **1** | **[docs/GUIDE.md](docs/GUIDE.md)** | **业务使用与接入完整指南（Guidance）**：怎么配 4 份配置文件、标签速查、怎么写与接入 `.github/agent-review/` 规则库、Maintainer 怎么用 `/sieve` 与看板做负反馈闭环 |
+| 2 | [00-one-page](docs/00-one-page.md) | **3 分钟一页看懂**：业务 / 契约 / 服务三层分工、四条安全边界、5 步接入 |
+| 3 | [09-vllm-ascend-community-briefing-and-onboarding](docs/09-vllm-ascend-community-briefing-and-onboarding.md) | **`vllm-ascend` 进展与汇报材料**：722 单社区痛点基线、263 条全量真实样本实测（192 Issue + 71 PR）、三阶段准入门禁与接入步骤 |
+| 4 | [08-workflow-labels](docs/08-workflow-labels.md) | **标签与评论字段字典**：`ai-review:*`、`P0`–`P3`、`impact:*`、`merge-risk: 🚨 *`、PR 评级、规则 ID 直链与 `/sieve` Badcase 标签 |
+| 5 | [07-faq](docs/07-faq.md) | **常见问题解答（FAQ）**：安全边界、与 `.github/agent-review` 融合、`/sieve` 权限门禁与 30 秒三级熔断 |
 
 ### 2. 准备自定义规则与配置的社区
 
 | 文档 / 目录 | 说明 |
 |---|---|
-| [03-business-inputs](docs/03-business-inputs.md) | 业务侧只需要做的 8 个决定与 3 类配置文件 |
-| [`examples/mock-vllm-ascend/`](examples/mock-vllm-ascend/) | 对齐真实 `vllm-ascend` 的完整配置示例（Issue + PR、白名单标签与保护守卫） |
+| [docs/GUIDE.md（第二、四章）](docs/GUIDE.md) | 4 份声明式配置包（`profile.json` / `labels.json` / `prechecks.json` / `.github/agent-review/`）与跨社区零代码复用机制 |
+| [03-business-inputs](docs/03-business-inputs.md) | 业务侧决策模型（8 个核心决定与受控配置原则） |
+| [`examples/mock-vllm-ascend/`](examples/mock-vllm-ascend/) | 对齐 `vllm-ascend` 的配置模板与校验示例 |
 
 ### 3. 平台 / 服务研发同学（契约与规范参考）
 

@@ -1,5 +1,7 @@
 # 业务输入：选择题 + 有限填空
 
+> **实操提示**：本文阐述业务侧的受控配置设计原则；如需直接查看 `vllm-ascend`（以及新社区如 PyTorch）**当前线上的 4 份真实配置格式与示例**（`profile.json`、`labels.json`、`prechecks.json`、`.github/agent-review/`），请直接查阅 **[docs/GUIDE.md](GUIDE.md)**。
+
 业务侧不写自由散文，而是在一个受控框架里做选择。原则：
 
 - **能做成选择题的，不做填空题**；

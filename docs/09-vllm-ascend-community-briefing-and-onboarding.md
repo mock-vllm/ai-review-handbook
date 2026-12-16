@@ -1,6 +1,7 @@
-# vLLM-Ascend AI Review 智能分诊与代码预审：当前进展与社区接入指南
+# `infra-sieve`（vLLM-Ascend）智能分诊与代码预审：当前进展与社区接入指南
 
-> **适用场景**：`vllm-project/vllm-ascend` 社区周会汇报 / Maintainer 准入评估 / 仓库接入实操手册  
+> **适用场景**：`vllm-project/vllm-ascend` 社区周会汇报 / Maintainer 准入评估 / 仓库接入实操  
+> **业务配置与规则接入实操指南**：请直接查阅 **[docs/GUIDE.md](GUIDE.md)**（涵盖 4 份声明式配置、标签速查、规则接入与 `/sieve` 负反馈闭环）  
 > **在线实时看板**：**[https://mock-vllm.github.io/ai-review-dashboard/](https://mock-vllm.github.io/ai-review-dashboard/)**  
 > - [视图 1 · 社区分诊工作台（Maintainer 视角）](https://mock-vllm.github.io/ai-review-dashboard/#maintainer)  
 > - [视图 2 · 质量对齐与坏例闭环（模型调优视角）](https://mock-vllm.github.io/ai-review-dashboard/#quality)  
@@ -44,18 +45,20 @@
    - 自动从受信任基线分支（`origin/main`）编译社区现存的 `domains.yaml`（10 个 L2 规则域）、`context/architecture.md`、`prompts/common_rules.md` 与全部 `L0/L1/L2` checklist / lessons；
    - **动态 Schema 强枚举约束**：将解析出的合法 `ruleId` 与 `matchedDomains` 动态注入 `--json-schema`，防止模型编造不存在的规则号，并在评论中生成指向 `.github/agent-review/...#Lxx` 的精确点击链接；
    - **5 项前置确定性静态预检**：在 LLM 运行前扫描 PR diff 自动触发 `L1#no-new-env-vars`、`L1#no-item-sync`、`L1#patch-justified`、`L2-exec#310p-parity`、`L1#release-note`，强制交由 Agent 核查并逐项回应。
-3. **零信任沙箱与双阶段最小权限加固（120+ 项单测全部通过）**：
+3. **零信任沙箱、配置化架构与 `/sieve` 负反馈闭环（132 项单测全部通过）**：
    - **密钥物理隔离**：通过本地回环鉴权代理转发模型请求，Agent 子进程运行在严格白名单环境变量与只读工作区中，物理剥离 `APP_PRIVATE_KEY`、`LLM_BASE_URL` 与 `LLM_API_KEY`；
    - **目标仓限定只读 `gh` 垫片**：拦截一切写操作、GraphQL 变更及跨仓库路径逃逸；
    - **读写 Token 分离与按需刷新**：探索与核验阶段仅持有只读 Token；仅当确定性校验通过且处于 Phase 2 发布模式时，才重新签发窄作用域发布 Token（Issue 仅需 `issues:write`，PR 需 `issues:write + pull_requests:write`）更新单条带标记评论与白名单标签；
+   - **社区全声明式配置 + 默认英文**：标签词典、路径风险、静态预检、领域知识均已抽离为 4 份声明式配置（可零代码复用至 PyTorch 等其他社区），评论模板与模型输出默认全英文（支持 `en`/`zh` 配置切换）；
+   - **Maintainer `/sieve` 零刷屏负反馈闭环**：支持 Maintainer 直接在评论区回复 `/sieve wrong [category] <reason>` / `/sieve partial ...`，经两段式仓库写权限鉴权后贴 `👀`→`🚀` 确认，并在服务仓自动建标准化 Badcase 单回灌看板；
    - **安全单专项保护**：凡识别为安全漏洞披露（`itemCategory = security` 或 `securityReview.status = needs_attention`），硬编码禁止打 `ai-review:actionable` 标签、禁止进入自动修复候选池，直接路由至 `ai-review:maintainer`。
-4. **全量真实代码库验证环境 + 四视图实时看板上线**：
-   - 已将完整的 `vllm-project/vllm-ascend` 主干代码库（5,751 文件 + 完整历史 + `.github/CODEOWNERS` + `.github/agent-review/`）及最新 **196 个真实 Open PR**（`#210`–`#405`）镜像同步至验证仓 [mock-vllm/mock-vllm-ascend](https://github.com/mock-vllm/mock-vllm-ascend)；
-   - 已建立每 4 小时自动刷新的公开透明看板（[mock-vllm.github.io/ai-review-dashboard](https://mock-vllm.github.io/ai-review-dashboard/)），按 **Maintainer 分诊工作台**、**模型质量与 Badcase 闭环**、**工程成本遥测**、**阶段准入门禁与 ROI** 四个角色视角独立呈现，并内置 **Maintainer Emoji Reaction 准确率计分卡**。
+4. **大规模真实代码库验证环境 + Corporate Clean 四视图实时看板上线**：
+   - 已将完整的 `vllm-project/vllm-ascend` 主干代码库（5,751 文件 + 完整历史 + `.github/CODEOWNERS` + `.github/agent-review/`）及最新 **200 个真实 Open Issue + 200 个真实 Open PR** 镜像同步至验证仓 [mock-vllm/mock-vllm-ascend](https://github.com/mock-vllm/mock-vllm-ascend)，并已完成 **263 条全量实测发布（192 Issue + 71 PR，全量英文模板）**；
+   - 已建立每 4 小时自动刷新的 Corporate Clean 风格公开看板（[mock-vllm.github.io/ai-review-dashboard](https://mock-vllm.github.io/ai-review-dashboard/)），按 **Maintainer 分诊工作台**、**质量对齐与坏例闭环**、**工程效能与成本剖析**、**阶段准入门禁与 ROI** 四个角色视角独立呈现，并打通 **Emoji Reaction（👍/👀/👎）+ `/sieve` 命令** 统一准确率计分卡。
 
 ### 2.2 真实代码库实测典型案例（Issue + PR 端到端已发布）
 
-目前已在全量真实代码库上累计完成 **30 条唯一条目**评审（其中 **29 条已发布评论与标签**：**26 条真实 Open Issue + 3 条真实 Open PR**）。以下为代表性案例：
+目前已在全量真实代码库上累计完成 **263 条真实样本**评审与英文评论发布（**192 条真实 Open Issue + 71 条真实 Open PR**，单条执行 100% 通过）。以下为代表性案例：
 
 #### A. 真实 Open PR 预审案例（原生融合 `.github/agent-review` 规则）
 
@@ -77,7 +80,7 @@
 
 ### 2.3 当前服务实测质量与工程基线（来自实时看板）
 
-- **累计评审与发布规模**：**30 条唯一条目**（**29 条已发布评论与标签**：26 Issue + 3 PR）
+- **累计评审与发布规模**：**263 条真实样本**已发布全英文评论与标签（**192 Open Issue + 71 Open PR**，另有历史 26 条试跑样本；总计 289 条仓内 AI 评论均已统一为英文模板）
 - **证据确定性核验保留率**：**`94.7%` (`177/187`)**（修复只读命令管道白名单与上游仓别名后，较早期 81.3% 大幅跃升）
 - **Prompt Cache 命中率**：**`94.8%`**
 - **安全与边界违规数**：**`0`**（零自动关单、零误删人工标签、零关单降级、零人工改标冲突）
