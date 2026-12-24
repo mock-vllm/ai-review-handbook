@@ -109,38 +109,11 @@
 
 ---
 
-## 三、Bot 打标判定优先级与各类型 Issue 映射速查
+## 三、各类型 Issue 映射速查（确定性投影规则）
 
 代码位置：`ai-review-service/src/review/publish.ts` → `deriveAgentLabels()`。
 
-### 3.1 主路由标签判定优先级流程图（严格按先后顺序匹配，9 选 1）
-
-```mermaid
-flowchart TD
-  Start["新 Issue 进入分诊"] --> Q1{"是否涉及安全边界?"}
-  Q1 -- "是" --> L_SEC["ai-review:maintainer (硬禁 actionable)"]
-  Q1 -- "否" --> Q2{"是否 RFC / 新特性 / 新配置方向决策?"}
-  Q2 -- "是" --> L_PD["ai-review:needs-product-decision"]
-  Q2 -- "否" --> Q3{"是否需维护者显式裁决 (高优疑难/未验证在途PR)?"}
-  Q3 -- "是" --> L_M1["ai-review:maintainer"]
-  Q3 -- "否" --> Q4{"主干是否已核验修复 (有真实 fixedSha)?"}
-  Q4 -- "是" --> L_FIX["ai-review:fixed-on-main"]
-  Q4 -- "否" --> Q5{"是否同根因重复 / 已被取代?"}
-  Q5 -- "是" --> L_DUP["ai-review:likely-duplicate"]
-  Q5 -- "否" --> Q6{"是否缺少关键复现信息 (版本/命令/日志)?"}
-  Q6 -- "是" --> L_INFO["ai-review:needs-info"]
-  Q6 -- "否" --> Q7{"是否非本仓职责 / 无法在本仓解决?"}
-  Q7 -- "是" --> L_OOS["ai-review:out-of-scope"]
-  Q7 -- "否" --> Q8{"信息齐备但需 Ascend NPU 真机复现?"}
-  Q8 -- "是" --> L_NPU["ai-review:needs-npu-repro"]
-  Q8 -- "否" --> Q9{"是否已有在途修复 / backport PR?"}
-  Q9 -- "是" --> L_PR["ai-review:has-open-pr"]
-  Q9 -- "否" --> Q10{"是否已复现 / 源码可静态确证 / 明确可修?"}
-  Q10 -- "是" --> L_ACT["ai-review:actionable"]
-  Q10 -- "否 (未复现或常规保留兜底)" --> L_M2["ai-review:maintainer"]
-```
-
-### 3.2 按 Issue 类型 × 具体情况速查表（主路由标 + 评论与维护者动作）
+### 3.1 按 Issue 类型 × 具体情况速查表（主路由标 + 评论与维护者动作）
 
 | Issue 类型 | 具体情况 | 对应主路由标签（互斥 1 个） | 评论“复现”栏 | 维护者动作 |
 | :--- | :--- | :--- | :--- | :--- |
@@ -161,7 +134,7 @@ flowchart TD
 | **安全漏洞 / 越权** | 凭据泄漏、安全边界缺陷、供应链风险 | **`ai-review:maintainer`** *(硬锁禁止 `actionable`)* | 视情况展示 | 转私密安全响应流程 |
 | **使用咨询 / 空洞水贴** | 只有一句“跑不起来”无任何版本与日志（如 `#2`） | **`ai-review:needs-info`** | 展示 (`insufficient_info`) | 附礼貌关闭草稿，超时可关 |
 
-### 3.3 同步叠加的 3 类正交辅助标签与保护禁区
+### 3.2 同步叠加的 3 类正交辅助标签与保护禁区
 
 | 辅助维度 | 可选标签 | 写入与保护规则 |
 | :--- | :--- | :--- |
