@@ -10,20 +10,22 @@
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
-│ 1. Bot 自动管理的 4 组标签（Phase 2 自动创建/增删，不碰人工标签）              │
-│    • 分流路由：ai-review:actionable / needs-info / likely-duplicate /      │
-│               maintainer / out-of-scope                                    │
-│    • 优先级：  P0 / P1 / P2 / P3                                            │
+│ 1. Bot 自动管理的 5 组标签（Phase 2 自动创建/增删，不碰人工保护标签）         │
+│    • 分流路由（9 选 1）：ai-review:actionable / needs-npu-repro /           │
+│      needs-info / fixed-on-main / has-open-pr / likely-duplicate /         │
+│      needs-product-decision / maintainer / out-of-scope                    │
+│    • 优先级：  P0 / P1 / P2 / P3（人工已设/已改优先级绝对保护不覆盖）         │
 │    • Issue 影响面：impact:*（9 个，单条 Issue 最多 3 个）                    │
 │    • PR 合入风险：merge-risk: 🚨 *（10 个，单个 PR 最多 3 个）                │
+│    • 原生组件标（只加不删）：基于核验源码路径自动补全 310p / aclgraph / ...   │
 ├────────────────────────────────────────────────────────────────────────────┤
 │ 2. 人工控制 & 保护标签（人类维护，Bot 只读识别、绝不删除或绕过）               │
 │    • 跳过控制：ai-review:skip                                               │
-│    • 保护守卫：security / beta-blocker / release-blocker / maintainer /     │
-│               status/blocked                                               │
+│    • 保护守卫：security / rfc / good first issue / help wanted /            │
+│               wontfix / duplicate / invalid                                │
 ├────────────────────────────────────────────────────────────────────────────┤
-│ 3. 目标仓原有业务标签（vllm-ascend 社区维护，Bot 只读参考、绝不修改）          │
-│    • bug / RFC / feature request / triaged / wait-feedback / deepseek ...  │
+│ 3. 目标仓原有业务标签（vllm-ascend 社区维护，Bot 绝不删除）                   │
+│    • bug / feature request / triaged / wait-feedback / deepseek ...        │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -36,17 +38,21 @@
 
 ## 二、Bot 自动管理的 4 组标签（已启用）
 
-### 2.1 分流路由标签（`ai-review:*`，单选互斥）
+### 2.1 分流路由标签（`ai-review:*`，单选互斥，共 9 类）
 
 这组标签回答维护者最关心的问题：**“这条 Issue 下一步该分流给谁、做什么？”**
 
 | 标签 | 颜色 | 含义 | 触发条件（确定性投影规则） | 典型示例（`mock-vllm-ascend`） |
 | --- | --- | --- | --- | --- |
-| `ai-review:actionable` | 绿 `#0e8a16` | **可直接进入修复队列**。证据充分、根因明确、范围收敛的真实 Bug。 | `workCandidate == "queue_fix_pr"` 或 `autoImplementationCandidate == "strict_bug"`，或普通可确认 Bug 且 `keep_open`（且**非安全问题**）。 | `#1`（Batched decode 丢 block tables，定位到 `model_runner.py:31`） |
-| `ai-review:needs-info` | 黄 `#fbca04` | **缺少关键复现/环境信息**，需要作者补充后再处理。 | `closeReason` 为 `stale_insufficient_info` / `incoherent`，或 `reproductionStatus == "unclear"`。 | `#2`（仅写 “does not work on Ascend”，缺 CANN/`torch_npu`/日志） |
-| `ai-review:likely-duplicate` | 紫 `#5319e7` | **疑似重复或已被其他 Issue/PR 替代**。 | `closeReason == "duplicate_or_superseded"` 或 `rootCauseCluster.currentItemRelationship == "duplicate"`。 | `#3`（多序列 decode 返回错误 token，判定与 `#1` 同根因重复） |
-| `ai-review:maintainer` | 橙红 `#d93f0b` | **需要维护者人工裁决或安全审查**。涉及产品方向、架构权衡、安全边界或需人工判断。 | `securityReview.status == "needs_attention"`、`itemCategory == "security"`、`maintainerDecision.required == true` 或 `workCandidate == "manual_review"`。 | `#4`（请求支持 MindIE 后端，需维护者定方向）；`#5`（`ASCEND_HOME_PATH` 安全绕过） |
-| `ai-review:out-of-scope` | 灰 `#6c757d` | **超出本仓库职责范围或源码已证伪无法复现**。 | `closeReason` 为 `not_actionable_in_repo` 或 `cannot_reproduce`（且不需要维护者产品裁决）。 | 指向不存在文件、纯上游 vLLM 核心问题或外部部署环境问题 |
+| `ai-review:actionable` | 绿 `#0e8a16` | **可直接进入修复队列**。沙箱已复现或源码调用链静态确证的真实缺陷/文档缺漏。 | `workCandidate == "queue_fix_pr"`、`autoImplementationCandidate == "strict_bug"`，或已复现/源码确证的 `keep_open` Bug（且**非安全问题**）。 | `#1`（定位到 `model_runner.py:31`）；`#651`（明确文档缺漏） |
+| `ai-review:needs-npu-repro` | 紫 `#5319e7` | **信息齐备，需 Ascend NPU 真机复现**。不再反问提单人，转测试/值班上机定位。 | `itemCategory == "bug"`、`decision == "keep_open"` 且 `reproductionStatus == "needs_npu_repro"`。 | 多卡 HCCL / ACLGraph / `aclnn` 报错且版本命令日志齐全 |
+| `ai-review:needs-info` | 黄 `#fbca04` | **缺少关键复现/环境信息**，需要作者按缺失清单补充。 | `closeReason` 为 `stale_insufficient_info` / `incoherent`，或 `reproductionStatus == "insufficient_info"`。 | `#2`（无版本与日志）；`#667`（缺版本、启动命令与 profiling trace） |
+| `ai-review:fixed-on-main` | 绿 `#0e8a16` | **主干已验证修复（免排查）**。`fixedSha` 已通过本地 Git 核验，告知用户升级后即可关单。 | `decision == "close"` 且 `closeReason` 为 `implemented_on_main` / `mostly_implemented_on_main`。 | 旧版本撞到主干已修 Bug（评论置顶 `主干已修复` 行附 Commit/版本） |
+| `ai-review:has-open-pr` | 青 `#006b75` | **已有在途修复/回溯 PR**。引导维护者直接审 PR 合入，防他人重复提 PR。 | `decision == "keep_open"` 且 `rootCauseCluster.members` 含 `fixed_by_candidate` 在途 PR（且无需先人工升级核验）。 | `#673`（`releases/v0.30.0` 文档问题，已有同作者 backport PR `#348`） |
+| `ai-review:likely-duplicate` | 紫 `#5319e7` | **疑似同根因重复或已被替代**。 | `closeReason == "duplicate_or_superseded"` 或 `rootCauseCluster.currentItemRelationship == "duplicate"`。 | `#3`（与 `#1` 同根因重复） |
+| `ai-review:needs-product-decision` | 蓝 `#1d76db` | **RFC / 新特性 / 新配置方向决策**。与 Bug 队列隔离，转架构师 / TC 拍板。 | `decision == "keep_open"` 且 `maintainerDecision.kind == "product_direction"` 或 `requiresProductDecision == true`。 | RFC 提案、新增环境变量/后端支持讨论 |
+| `ai-review:maintainer` | 橙红 `#d93f0b` | **需维护者人工裁决或安全审查**。安全敏感单、高优疑难单、未验证在途 PR 或兜底单。 | 安全单、`maintainerDecision.required == true`、`workCandidate == "manual_review"`、未复现 Bug 或其余 `keep_open` 兜底。 | `#681`（有未真机验证 PR `#412` 且多根因未收敛）；`#5`（安全绕过） |
+| `ai-review:out-of-scope` | 灰 `#6c757d` | **超出本仓库职责范围或源码已证伪**。 | `closeReason` 为 `not_actionable_in_repo` 或 `cannot_reproduce`（且不需要维护者产品裁决）。 | 纯上游 vLLM 核心问题或外部部署环境问题 |
 
 > **为什么 `#4`（Feature）评论里建议 `close (not_actionable_in_repo)`，但打的是 `ai-review:maintainer` 而不是 `ai-review:out-of-scope`？**  
 > 因为按照确定性权限守卫规则，产品/范围类拒绝（`not_actionable_in_repo`、`unconfirmed_product_direction`、`unsponsored_feature_request`）**必须设置 `maintainerDecision.required: true`**，交由维护者拍板，不能由 Bot 越权定性。确定性投影层优先检查 `maintainerDecision.required == true`，因此优先打 `ai-review:maintainer` 提醒维护者介入。
@@ -103,22 +109,66 @@
 
 ---
 
-## 三、Bot 打标决策顺序（确定性投影规则）
+## 三、Bot 打标判定优先级与各类型 Issue 映射速查
 
 代码位置：`ai-review-service/src/review/publish.ts` → `deriveAgentLabels()`。
 
-对一条校验通过的 `AgentDecision`，Bot 按以下固定顺序映射标签（无随机性）：
+### 3.1 主路由标签判定优先级流程图（严格按先后顺序匹配，9 选 1）
 
-1. **计算主分流标签（按优先级命中第一条，单选）**：
-   1. `securityReview.status == "needs_attention"` 或 `itemCategory == "security"` 或 `maintainerDecision.required == true` 或 `workCandidate == "manual_review"` → **`ai-review:maintainer`**
-   2. 否则，若 `closeReason == "duplicate_or_superseded"` 或 `rootCauseCluster.currentItemRelationship == "duplicate"` → **`ai-review:likely-duplicate`**
-   3. 否则，若 `closeReason` 为 `stale_insufficient_info` / `incoherent` 或 `reproductionStatus == "unclear"` → **`ai-review:needs-info`**
-   4. 否则，若 `closeReason` 为 `not_actionable_in_repo` / `cannot_reproduce` → **`ai-review:out-of-scope`**
-   5. 否则，若 `workCandidate == "queue_fix_pr"` 或 `autoImplementationCandidate == "strict_bug"` 或（`itemCategory == "bug"` 且 `decision == "keep_open"`）→ **`ai-review:actionable`**
-2. **安全硬守卫**：若为安全相关单，强制剔除 `ai-review:actionable`。
-3. **叠加优先级**：`triagePriority ∈ {P0, P1, P2, P3}` 时叠加对应标签；为 `none` 时不打。
-4. **叠加影响面 / 合入风险**：Issue 叠加 `impact:*`（最多 3 个）；PR 叠加 `merge-risk: 🚨 *`（最多 3 个）。
-5. **差量同步**：仅对 Bot 管理的 4 个命名空间执行增删，保留所有人工标签。
+```mermaid
+flowchart TD
+  Start["新 Issue 进入分诊"] --> Q1{"是否涉及安全边界?"}
+  Q1 -- "是" --> L_SEC["ai-review:maintainer (硬禁 actionable)"]
+  Q1 -- "否" --> Q2{"是否 RFC / 新特性 / 新配置方向决策?"}
+  Q2 -- "是" --> L_PD["ai-review:needs-product-decision"]
+  Q2 -- "否" --> Q3{"是否需维护者显式裁决 (高优疑难/未验证在途PR)?"}
+  Q3 -- "是" --> L_M1["ai-review:maintainer"]
+  Q3 -- "否" --> Q4{"主干是否已核验修复 (有真实 fixedSha)?"}
+  Q4 -- "是" --> L_FIX["ai-review:fixed-on-main"]
+  Q4 -- "否" --> Q5{"是否同根因重复 / 已被取代?"}
+  Q5 -- "是" --> L_DUP["ai-review:likely-duplicate"]
+  Q5 -- "否" --> Q6{"是否缺少关键复现信息 (版本/命令/日志)?"}
+  Q6 -- "是" --> L_INFO["ai-review:needs-info"]
+  Q6 -- "否" --> Q7{"是否非本仓职责 / 无法在本仓解决?"}
+  Q7 -- "是" --> L_OOS["ai-review:out-of-scope"]
+  Q7 -- "否" --> Q8{"信息齐备但需 Ascend NPU 真机复现?"}
+  Q8 -- "是" --> L_NPU["ai-review:needs-npu-repro"]
+  Q8 -- "否" --> Q9{"是否已有在途修复 / backport PR?"}
+  Q9 -- "是" --> L_PR["ai-review:has-open-pr"]
+  Q9 -- "否" --> Q10{"是否已复现 / 源码可静态确证 / 明确可修?"}
+  Q10 -- "是" --> L_ACT["ai-review:actionable"]
+  Q10 -- "否 (未复现或常规保留兜底)" --> L_M2["ai-review:maintainer"]
+```
+
+### 3.2 按 Issue 类型 × 具体情况速查表（主路由标 + 评论与维护者动作）
+
+| Issue 类型 | 具体情况 | 对应主路由标签（互斥 1 个） | 评论“复现”栏 | 维护者动作 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Bug / 回归缺陷** | 沙箱已复现，或主干源码调用链静态确证根因 | **`ai-review:actionable`** | 展示 (`reproduced` / `source_reproducible`) | 直接派单修复或开放认领 |
+| | 版本/命令/日志齐备，但依赖算子/HCCL/多卡真机复现 | **`ai-review:needs-npu-repro`** | 展示 (`needs_npu_repro`) | 不催用户，排期上真机验证 |
+| | 缺关键版本、启动命令、报错栈或仅贴私有网盘链接 | **`ai-review:needs-info`** | 展示 (`insufficient_info`) | 按 AI 缺失清单等用户补充 |
+| | 已有在途修复 PR，但根因未收敛/缺真机证明（如 `#681`） | **`ai-review:maintainer`** | 展示 + 置顶关联 PR 慎合提示 | 先核验根因或要求 PR 补实测 |
+| | 已有明确在途修复/回溯 PR，无需再开新 PR | **`ai-review:has-open-pr`** | 展示 + 置顶关联 PR 链接 | 直接跳去审 PR，合入后关单 |
+| | 当前 `main` 已有真实核验 `fixedSha` 修复且无需 backport | **`ai-review:fixed-on-main`** | 展示 + 置顶 `主干已修复` 行 | 免排查，告知升级版本后关单 |
+| | 源码根因与已有主单重复或被取代 | **`ai-review:likely-duplicate`** | 视情况展示 | 核实主单链接后按重复关单 |
+| | 确属上游 `vLLM`、闭源驱动或不支持的场景 | **`ai-review:out-of-scope`** | 视情况展示 | 指引转提上游仓后关单 |
+| | 当前主干复现不出且查无明确修复提交 | **`ai-review:maintainer`** | 展示 (`not_reproduced`) | 人工复核环境差异或关闭 |
+| **RFC / 新特性 / 新配置** | 架构方案、新功能、新增环境变量/参数讨论 | **`ai-review:needs-product-decision`** | **自动隐藏** (`not_applicable`) | 转架构师 / TC 做范围裁决 |
+| **文档 / 安装指导** | 明确缺漏待补写（如 `#651`） | **`ai-review:actionable`** | **自动隐藏** | 直接改文档或新人认领 |
+| | 已有在途文档修复/backport PR（如 `#673`） | **`ai-review:has-open-pr`** | **自动隐藏** + 置顶关联 PR | 直接点 Merge 后关单 |
+| | 涉及文档规范/策略权衡 | **`ai-review:maintainer`** | **自动隐藏** | 维护者拍板处理 |
+| **长期重构 / 追踪单** | 跨版本架构重构、特性拆解 Tracking Issue | **`ai-review:maintainer`** *(或需方向决策时 `needs-product-decision`)* | **自动隐藏** | 保留追踪，绝不误判缺信息 |
+| **安全漏洞 / 越权** | 凭据泄漏、安全边界缺陷、供应链风险 | **`ai-review:maintainer`** *(硬锁禁止 `actionable`)* | 视情况展示 | 转私密安全响应流程 |
+| **使用咨询 / 空洞水贴** | 只有一句“跑不起来”无任何版本与日志（如 `#2`） | **`ai-review:needs-info`** | 展示 (`insufficient_info`) | 附礼貌关闭草稿，超时可关 |
+
+### 3.3 同步叠加的 3 类正交辅助标签与保护禁区
+
+| 辅助维度 | 可选标签 | 写入与保护规则 |
+| :--- | :--- | :--- |
+| **优先级（0–1 个）** | `P0` / `P1` / `P2` / `P3` | **人工绝对优先**：人工预先打上或后续手动改过的优先级，Bot 绝不覆盖或降级 |
+| **影响面（0–3 个）** | `impact:accuracy` / `crash-hang` / `perf` / `oom-kv` / `model-support` / `upstream-compat` / `cann-compat` / `security` / `other` | 按根因所在模块与用户可见影响自动标注，每条附理由 |
+| **原生组件标（0–N 个）** | `310p` / `aclgraph` / `quantization` / `module:ops` / `pd-disaggregation` / `kv-cache-pool` / `mtp/speculative-decode` / `eplb` / `documentation` | 仅根据**通过源码存在性核验的 `evidence[].file` 路径**触发，**只加不删** |
+| **受保护禁区** | `security` / `rfc` / `good first issue` / `help wanted` / `wontfix` / `duplicate` / `invalid` | Bot 永远只读不碰 |
 
 ---
 
@@ -170,15 +220,16 @@
 | `manual_review` | 有价值但需要人工做优先级、产品方向、架构或安全判断 |
 | `none` | 无需排期开发（如建议关闭、信息不足、已有 open PR 认领修复、或超大架构计划） |
 
-### 5.3 `reproductionStatus`（复现评估状态）
+### 5.3 `reproductionStatus`（6 档复现评估状态）
 
-| 值 | 含义 |
-| --- | --- |
-| `reproduced` | 已有明确的实机/实跑复现结果 |
-| `source_reproducible` | 虽未在沙箱跑 Ascend NPU 实机，但**通过阅读当前源码已确认缺陷机制** |
-| `not_reproduced` | 源码或复现路径证伪了所报告的问题 |
-| `unclear` | 信息不足，无法判断是否可复现 |
-| `not_applicable` | 非 Bug 类（如 Feature / RFC / 纯文档） |
+| 值 | 含义 | 评论呈现 |
+| --- | --- | --- |
+| `reproduced` | 在沙箱内实际执行并复现出报错 | 展示复现状态行与复现分析 |
+| `source_reproducible` | 虽未在沙箱跑 Ascend NPU 实机，但**通过阅读当前源码调用链已静态确证缺陷机制** | 展示复现状态行与源码链分析 |
+| `needs_npu_repro` | 提单人复现步骤、版本与日志齐全，但根因依赖真实 Ascend NPU 硬件环境复现 | 展示并路由至 `ai-review:needs-npu-repro` |
+| `insufficient_info` | 缺少必要环境版本、启动命令或报错栈 | 展示并路由至 `ai-review:needs-info` |
+| `not_reproduced` | 当前主干源码证伪或已修复 | 展示（已修时配 `主干已修复` 置顶行） |
+| `not_applicable` | 非 Bug 类（如 Feature / RFC / 长期重构追踪单 / 纯文档） | **自动隐藏**摘要表复现行与正文复现章节 |
 
 ### 5.4 `itemCategory`（条目大类）
 
@@ -223,8 +274,8 @@ Bot 在阅读 Issue/PR 上下文时会参考以下仓库原生标签，但**不�
 
 ## 八、常见问题（FAQ）
 
-1. **人工改了 Bot 打的 `P1` 或 `ai-review:*` 标签，下次重跑会被改回去吗？**  
-   会。Bot 管理的标签组（由 `labels.json` 的 `managed_prefixes` 与标签目录声明）在重跑时会按最新评审结果差量同步。如果希望人工定论不被后续重跑覆盖，给该条目加上 `ai-review:skip` 即可。
+1. **人工改了 Bot 打的 `P1` 或原生组件标，下次重跑会被改回去吗？**  
+   **不会。** 服务重跑前会解析历史 Sticky 评论中的 `Applied Labels`：凡是人工预先打上或人工手动修改过的 `P0–P3` 优先级标签，Bot 绝对保留、绝不覆盖或降级；原生组件标采用**只加不删**策略。若希望连 `ai-review:*` 分流标也锁定不再重跑，给该条目加上 `ai-review:skip` 即可。
 2. **为什么仓库里同时存在 `bug` 和 `ai-review:actionable` / `impact:accuracy`？**  
    职责不同：`bug` 是社区作者或维护者打的**问题类型**；`ai-review:*` 是 AI 给出的**分流建议**（可直接修 / 缺信息 / 重复 / 找维护者）；`impact:*` 是**业务影响维度**（精度 / 崩溃 / 性能 / 显存）。三者正交，互不覆盖。
 3. **怎么调整或裁剪这套标签？**  

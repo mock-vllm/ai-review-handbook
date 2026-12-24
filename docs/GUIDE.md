@@ -116,13 +116,17 @@
 
 详细定义、配色与边界案例见 [08-workflow-labels.md](08-workflow-labels.md)，日常看下面这张速查表即可：
 
-### 3.1 分流路由标签（`ai-review:*`，单选互斥）
+### 3.1 分流路由标签（`ai-review:*`，单选互斥，共 9 类）
 | 标签 | 业务含义 | Maintainer 下一步动作 |
 |---|---|---|
-| `ai-review:actionable` | 证据充分、源码定位明确的真实缺陷 | 直接派单给评论推荐的模块 Owner 修复 |
-| `ai-review:needs-info` | 缺少芯片型号 / CANN / `torch_npu` / 报错栈等关键复现要素 | 等待作者按清单补齐，超时走 Stale 清理 |
-| `ai-review:likely-duplicate` | 与仓内已有 Issue/PR 同根因重复或主干已修复 | 10 秒核对链接后直接关联关闭 |
-| `ai-review:maintainer` | 涉及产品方向、架构拍板、RFC 或**安全漏洞** | 必须由核心 Maintainer 人工裁决（安全单强制走此路） |
+| `ai-review:actionable` | 证据充分、源码定位明确的真实缺陷或明确文档缺漏 | 直接派单给评论推荐的模块 Owner 修复 |
+| `ai-review:needs-npu-repro` | 提单人步骤/版本/日志已齐全，需 Ascend NPU 真机复现 | 不再反问提单人，排期上真机定位根因 |
+| `ai-review:needs-info` | 缺少芯片型号 / CANN / `torch_npu` / 启动命令或报错栈 | 等待作者按缺失清单补齐，超时走 Stale 清理 |
+| `ai-review:fixed-on-main` | 当前 `main` 已有经核验的 `fixedSha` 修复且无需 backport | 免排查，告知用户升级版本后直接关单 |
+| `ai-review:has-open-pr` | 已有在途修复/回溯 PR 覆盖本单 | 直接跳去审阅关联 PR 合并后关单（无需另提新 PR） |
+| `ai-review:likely-duplicate` | 与仓内已有 Issue/PR 同根因重复或已被取代 | 10 秒核对主单链接后直接关联关闭 |
+| `ai-review:needs-product-decision` | RFC 方案、新特性或新增配置方向讨论 | 与 Bug 队列隔离，转架构师 / TC 做范围拍板 |
+| `ai-review:maintainer` | **安全漏洞**、高优疑难单、未验证在途 PR 或人工裁决单 | 由核心 Maintainer 人工裁决（安全单强制走此路） |
 | `ai-review:out-of-scope` | 纯上游 vLLM/外部环境问题或源码已证伪 | 核对证据后引导转上游或关闭 |
 
 ### 3.2 优先级、影响面与合入风险标签
