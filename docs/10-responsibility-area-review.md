@@ -117,3 +117,40 @@
 9. 是否互斥：互斥 选相关性最高的标签
 10. `SP`（框架组3）与 `长序列`（框架组4）怎么切 -这两可以分开
 11. 空白兜底归属，允许一些小众issue以上都不涉及，用misc/other
+
+---
+
+## 五、已拍板落地版：v1 责任田模块清单（18 个互斥 `area:*` 标签）
+
+基于上述业务讨论结论，已落地为 **18 个简短、语义化、互斥单选** 的 `area:*` 责任田标签（去除“组1/组2”编号，按实际模块内容命名）：
+
+- **判定优先级**：`CI（L0） > 机型（L1a：650e/850e） > 芯片（L1b：A5/950、310P） > 单模型（L2） > 框架/量化/算子（L3） > 兜底（L4：misc）`
+- **关键规则**：
+  - 互斥单选：每条 Issue 仅命中 1 个相关性最高、优先级最高的 `area:*` 标签；
+  - 多模型下沉：涉及 **2 个及以上模型** 或模型无关的问题，直接下沉到 L3 框架/量化/算子；
+  - 资料归模块：文档类单据不单独切走，按涉及模块归口（跨模块通用文档落 `area:misc`）；
+  - 跨仓不处理：`vllm-omni`、`Motor`、边端推理不纳入本仓责任田；
+  - VL 归各自模型组：`DeepSeek-VL → area:deepseek`、`GLM-4V → area:glm`、`Kimi-VL → area:kimi`、`Qwen-VL → area:qwen`；
+  - `Fused MoE` 切分：未提及 Triton/CANN/aclnn/TileLang 归 `area:moe-parallel`，提及具体算子实现归 `area:ops`；
+  - `SP` 与长序列分开：`SP` 归 `area:moe-parallel`，长序列/PCP/DCP/LayerSplit/Engram 归 `area:long-seq`。
+
+| 层级 | 标签名 | 对应原业务小组 | 覆盖范围 |
+| :--- | :--- | :--- | :--- |
+| **L0 横切** | `area:ci` | 工程效能组 | CI/CD 流水线、工作流、Daily Test、mypy/lint 门禁、工程构建 |
+| **L1a 机型** | `area:appliance` | 一体机模组 | 明确提及 `650e` / `850e` 或一体机整机场景 |
+| **L1b 芯片** | `area:a5-950` | 一体机标卡（A5/950） | Ascend A5 / 950 / 950PR / 950DT 芯片专属适配 |
+| **L1b 芯片** | `area:310p` | 310P 独立负责人 | Ascend 310P 硬件、`_310p/` 代码栈与特性限制 |
+| **L2 模型** | `area:deepseek` | 模型适配（DeepSeek） | DeepSeek 单模型（含 DeepSeek-VL） |
+| **L2 模型** | `area:glm` | 模型适配（GLM） | GLM 单模型（含 GLM-4V） |
+| **L2 模型** | `area:kimi` | 模型适配（Kimi） | Kimi 单模型（含 Kimi-VL） |
+| **L2 模型** | `area:step-mistral` | 模型适配（Step/Mistral） | Step、Mistral 单模型 |
+| **L2 模型** | `area:qwen` | Qwen 组（原多模态理解） | Qwen 全系列单模型（含 Qwen-VL） |
+| **L3 框架** | `area:pd-graph` | 框架：PD/Prefix/图模式 | PD 分离、KV 传输/Proxy、PrefixCache、ACLGraph 图模式 |
+| **L3 框架** | `area:kv-spec` | 框架：KVCache/投机推理 | 基础 KV Cache 管理/块表、MTP/EAGLE 投机推理 |
+| **L3 框架** | `area:moe-parallel` | 框架：MoE/并行/后处理 | EPLB/DPLB、框架层 Fused MoE（非 Triton/CANN）、SP、细粒度 TP、后处理/采样 |
+| **L3 框架** | `area:long-seq` | 框架：长序列/LayerSplit | 长序列（PCP/DCP）、LayerSplit、Engram（与 SP 分开） |
+| **L3 框架** | `area:kv-pool` | 框架：KV 池化/Offload | KV 池化、KV Offload、MemCache、AscendStore |
+| **L3 框架** | `area:main2main` | 框架：主干同步 | 上游 vLLM Main-to-Main 同步、`patch/`、MRV2 兼容 |
+| **L3 底层** | `area:quant` | 量化组 | W8A8/W4A8/MXFP8/KV 量化、缩放与校准 |
+| **L3 底层** | `area:ops` | 算子适配组 | `csrc/`、`ops/`、CANN/`aclnn`/Triton/TileLang（含 Triton/CANN Fused MoE） |
+| **L4 兜底** | `area:misc` | 兜底 / 其他 | 以上均不涉及的小众单、通用安装/环境、通用文档、跨仓单 |
