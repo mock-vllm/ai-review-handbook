@@ -17,6 +17,7 @@
 | 3 | [09-vllm-ascend-community-briefing-and-onboarding](docs/09-vllm-ascend-community-briefing-and-onboarding.md) | **`vllm-ascend` 进展与汇报材料**：722 单社区痛点基线、263 条全量真实样本实测（192 Issue + 71 PR）、三阶段准入门禁与接入步骤 |
 | 4 | [08-workflow-labels](docs/08-workflow-labels.md) | **标签与评论字段字典**：`ai-review:*`、`P0`–`P3`、`impact:*`、`merge-risk: 🚨 *`、PR 评级、规则 ID 直链与 `/sieve` Badcase 标签 |
 | 5 | [07-faq](docs/07-faq.md) | **常见问题解答（FAQ）**：安全边界、与 `.github/agent-review` 融合、`/sieve` 权限门禁与 30 秒三级熔断 |
+| 6 | [10-responsibility-area-review](docs/10-responsibility-area-review.md) | **`vllm-ascend` 责任田模块划分评估与业务确认单**：22 组切分体检、5 处待理顺问题、两层解耦映射建议与 6 项业务拍板清单 |
 
 ### 2. 准备自定义规则与配置的社区
 
