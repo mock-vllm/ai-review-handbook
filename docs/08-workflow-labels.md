@@ -13,8 +13,7 @@
 
 ```text
 ┌────────────────────────────────────────────────────────────────────────────┐
-│ 1. Bot 自动管理的标签（Phase 2 自动创建/同步，绝不触碰人工保护标签）           │
-│   【5 组全生命周期托管标签：重跑时自动清理旧值、同步最新判定】                 │
+│ 1. Bot 自动管理的 5 组托管标签（Phase 2 自动同步，绝不触碰人工保护标签）       │
 │    • 分流路由（10 选 1）：ai-review:actionable / needs-npu-repro /          │
 │      needs-info / fixed-on-main / has-open-pr / likely-duplicate /         │
 │      needs-product-decision / maintainer / out-of-scope / oversized        │
@@ -22,8 +21,6 @@
 │    • 责任田（18 选 1）：area:*（单选互斥，按 机型 > 芯片 > 模型 > 框架 判定） │
 │    • Issue 影响面：impact:*（9 个，单条 Issue 最多 3 个）                    │
 │    • PR 合入风险：merge-risk: 🚨 *（10 个，单个 PR 最多 3 个）                │
-│   【1 组只加不删的原生组件补全：仅按核验源码路径追加，绝不删除】               │
-│    • 原生组件标（0–3 个）：310p / aclgraph / quantization / module:ops / ... │
 ├────────────────────────────────────────────────────────────────────────────┤
 │ 2. 人工控制 & 保护标签（人类维护，Bot 只读识别、绝不增删或绕过）               │
 │    • 跳过控制（skip_labels）：ai-review:skip                                │
@@ -32,20 +29,19 @@
 │    • Keep-open 软守卫（Prompt 禁关）：security / beta-blocker /             │
 │      release-blocker / maintainer                                          │
 ├────────────────────────────────────────────────────────────────────────────┤
-│ 3. 目标仓原有业务标签（vllm-ascend 社区维护，Bot 绝不删除）                   │
-│    • bug / feature request / triaged / wait-feedback / deepseek ...        │
-│      （其中 9 个原生组件标会在源码证据命中时只加不删地补打）                   │
+│ 3. 目标仓原有业务标签（vllm-ascend 社区维护，Bot 只读参考、绝不增删）         │
+│    • bug / feature request / triaged / wait-feedback / module:ops ...      │
 └────────────────────────────────────────────────────────────────────────────┘
 ```
 
 **三条铁律**：
 1. **标签 ≠ 关单权限**：Phase 2 仅发评论和同步白名单标签，**绝不自动关闭 Issue/PR**；即使评论里提出 `close` 建议，也只是给维护者的提案。
-2. **人工标签零误删**：Bot 重跑更新标签时，只会清理和更新 5 个托管命名空间（`ai-review:*`、`P0`–`P3`、`area:*`、`impact:*`、`merge-risk:*`），且对人工设置/修改过的 `P0`–`P3` 绝对保护；**永远不会删除人类打的业务标签或原生组件标**。
+2. **人工标签零干扰**：Bot 重跑更新标签时，只会清理和更新 5 个托管命名空间（`ai-review:*`、`P0`–`P3`、`area:*`、`impact:*`、`merge-risk:*`），且对人工设置/修改过的 `P0`–`P3` 绝对保护；**永远不会增删人类维护的业务标签**。
 3. **安全硬守卫**：凡被识别为安全问题，强制路由到 `ai-review:maintainer`，绝不会被打上 `ai-review:actionable`。
 
 ---
 
-## 二、Bot 自动管理的 5 组托管标签 + 原生组件补全（已启用）
+## 二、Bot 自动管理的 5 组托管标签（已启用）
 
 ### 2.1 分流路由标签（`ai-review:*`，单选互斥，共 10 类）
 
@@ -59,7 +55,7 @@
 | `ai-review:fixed-on-main` | 绿 `#0e8a16` | **主干已验证修复（免排查）**。`fixedSha` 已通过本地 Git 核验，告知用户升级后即可关单。 | `decision == "close"` 且 `closeReason` 为 `implemented_on_main` / `mostly_implemented_on_main`。 | `#733`（Qwen3.6 Recipe 问题已在主干修复，评论置顶 `Fixed on Main` 行） |
 | `ai-review:has-open-pr` | 青 `#006b75` | **已有在途修复/回溯 PR**。引导维护者直接审 PR 合入，防他人重复提 PR。 | `decision == "keep_open"` 且 `rootCauseCluster.members` 含 `fixed_by_candidate` 在途 PR（且无需先人工升级核验）。 | `#673`（`releases/v0.30.0` 文档问题，已有同作者 backport PR `#348`） |
 | `ai-review:likely-duplicate` | 紫 `#5319e7` | **疑似同根因重复或已被替代**。 | `closeReason == "duplicate_or_superseded"` 或 `rootCauseCluster.currentItemRelationship == "duplicate"`。 | `#3`（与 `#1` 同根因重复） |
-| `ai-review:needs-product-decision` | 蓝 `#1d76db` | **RFC / 新特性 / 新配置方向决策**。与 Bug 队列隔离，转架构师 / TC 拍板。 | `decision == "keep_open"` 且 `maintainerDecision.kind == "product_direction"` 或 `requiresProductDecision == true`。 | `#714`（DeepSeek V4 Batch Invariance RFC）；`#728`（PD Proxy 路由 RFC） |
+| `ai-review:needs-product-decision` | 蓝 `#1d76db` | **RFC / 新特性 / 新配置方向决策**。与 Bug/文档队列隔离，转架构师 / TC 拍板。 | `decision == "keep_open"`、属于 `feature` 或涉及新增特性/配置项，且 `maintainerDecision.kind == "product_direction"` 或 `requiresProductDecision == true`（`docs` / 安装策略权衡归 `ai-review:maintainer`）。 | `#714`（DeepSeek V4 Batch Invariance RFC）；`#728`（PD Proxy 路由 RFC） |
 | `ai-review:maintainer` | 橙红 `#d93f0b` | **需维护者人工裁决或安全审查**。安全敏感单、高优疑难单、未验证在途 PR 或兜底单。 | 安全单、`maintainerDecision.required == true`、`workCandidate == "manual_review"`、未复现 Bug 或其余 `keep_open` 兜底。 | `#681`（有未真机验证 PR `#412` 且多根因未收敛）；`#737`（GLM-5.4 镜像权重加载失败） |
 | `ai-review:out-of-scope` | 灰 `#6c757d` | **超出本仓库职责范围或源码已证伪**。 | `closeReason` 为 `not_actionable_in_repo` 或 `cannot_reproduce`（且不需要维护者产品裁决）。 | `#697`（当前主干行为已按预期处理）；纯上游 vLLM 核心或跨仓问题 |
 | `ai-review:oversized` | 橙红 `#d93f0b` | **超大 PR 前置分流（仅 PR，0 模型成本直出）**。总增删行数超过硬上限，要求拆分或人工豁免。 | 开放且未锁定的 PR 满足 `additions + deletions > 20,000`（可配置）且未带 `size: accepted-large` 豁免标签。 | 合并错旧基线分支或单 PR 改动 > 2 万行 |
@@ -152,14 +148,6 @@
 
 ---
 
-### 2.6 原生组件标确定性补全（`deterministic_components`，只加不删，最多 3 个）
-
-为弥补上游仅靠标题正则漏标的情况，当通过本地源码存在性核验的 `evidence[].file` 命中以下路径 glob 时，Bot 会自动**补打**对应的社区原生组件标签（**只加不删**，永远不会删除已有组件标，单条最多补全 **3 个**）：
-
-`310p`（`_310p/**`）· `aclgraph`（`compilation/**`）· `quantization`（`**/quantization/**`）· `module:ops`（`ops/**`、`csrc/**`、`_cann_ops_custom/**`）· `pd-disaggregation`（`distributed/kv_transfer/**`、`*mooncake*`）· `kv-cache-pool`（`*kv_pool*`、`*memcache*`、`*ascend_store*`）· `mtp/speculative-decode`（`spec_decode/**`）· `eplb`（`eplb/**`）· `documentation`（`docs/**`）。
-
----
-
 ## 三、各类型 Issue 映射速查（确定性投影规则）
 
 代码位置：`ai-review-service/src/review/publish.ts` → `deriveAgentLabels()`。
@@ -185,14 +173,13 @@
 | **安全漏洞 / 越权** | 凭据泄漏、安全边界缺陷、供应链风险 | **`ai-review:maintainer`** *(硬锁禁止 `actionable`)* | 视情况展示 | 转私密安全响应流程 |
 | **使用咨询 / 空洞水贴** | 只有一句“跑不起来”无任何版本与日志 | **`ai-review:needs-info`** | 展示 (`insufficient_info`) | 附礼貌关闭草稿，超时可关 |
 
-### 3.2 同步叠加的 4 类正交辅助标签与保护禁区
+### 3.2 同步叠加的 3 类正交辅助标签与保护禁区
 
 | 辅助维度 | 可选标签 | 写入与保护规则 |
 | :--- | :--- | :--- |
 | **优先级（0–1 个）** | `P0` / `P1` / `P2` / `P3` | **人工绝对优先**：人工预先打上或后续手动改过的优先级，Bot 绝不覆盖或降级 |
 | **责任田（必选 1 个）** | `area:ci` / `appliance` / `a5-950` / `310p` / `deepseek` / `glm` / `kimi` / `step-mistral` / `qwen` / `pd-graph` / `kv-spec` / `moe-parallel` / `long-seq` / `kv-pool` / `main2main` / `quant` / `ops` / `misc` | 单选互斥，按 `CI > 机型 > 芯片 > 单模型 > 框架/量化/算子 > 兜底` 路由；重跑时按最新判定替换旧 `area:*` |
 | **影响面（0–3 个）** | `impact:accuracy` / `crash-hang` / `perf` / `oom-kv` / `model-support` / `upstream-compat` / `cann-compat` / `security` / `other` | 按根因所在模块与用户可见影响自动标注，每条附理由 |
-| **原生组件标（0–3 个）** | `310p` / `aclgraph` / `quantization` / `module:ops` / `pd-disaggregation` / `kv-cache-pool` / `mtp/speculative-decode` / `eplb` / `documentation` | 仅根据**通过源码存在性核验的 `evidence[].file` 路径**触发，**只加不删**，最多 3 个 |
 | **受保护禁区** | `security` / `rfc` / `good first issue` / `help wanted` / `wontfix` / `duplicate` / `invalid` / `size: accepted-large` | 代码层硬拦截，Bot 永远只读不增删 |
 
 ---
@@ -275,14 +262,14 @@
 
 ---
 
-## 六、`vllm-ascend` 目标仓原有人工业务标签（Bot 绝不删除）
+## 六、`vllm-ascend` 目标仓原有人工业务标签（Bot 只读参考、绝不修改）
 
-Bot 在阅读 Issue/PR 上下文时会参考以下仓库原生标签，**永远不会删除或覆盖人类维护的业务标签**（其中第 2.6 节列出的 9 个原生组件标会在源码证据路径命中时做**只加不删**的自动补全，其余标签完全只读）：
+Bot 在阅读 Issue/PR 上下文时会参考以下仓库原生标签，**永远不会对其进行任何增删**（模块归属统一由单选互斥的 `area:*` 承担，不再叠加 `module:ops` 等原生组件补全标，避免重叠与误标）：
 
-- **类型**：`bug`、`feature request`、`RFC`、`documentation` *(可只加不删补全)*、`performance`、`ci/build`、`enhancement`、`question`、`duplicate`、`wontfix`、`invalid`
+- **类型**：`bug`、`feature request`、`RFC`、`documentation`、`performance`、`ci/build`、`enhancement`、`question`、`duplicate`、`wontfix`、`invalid`
 - **人工处理状态**：`triaged`、`wait-feedback`、`resolved`、`stale`、`help wanted`、`good first issue`
-- **子系统与特性**：`core-features`、`advanced-features`、`architecture-features`、`kv-cache-pool` *(可补全)*、`pd-disaggregation` *(可补全)*、`mtp/speculative-decode` *(可补全)*、`module:ops` *(可补全)*、`aclgraph` *(可补全)*、`quantization` *(可补全)*、`eplb` *(可补全)*、`long-seq`、`post-processing`、`rl`
-- **模型与硬件**：`llm-model`、`multimodal-understanding`、`omni-model`、`audio-model`、`deepseek`、`deepseek-v4`、`glm5`、`qwen-3.5`、`qwen3.8-flash-next`、`kimi`、`kimi-k3`、`310p` *(可补全)*
+- **子系统与特性**：`core-features`、`advanced-features`、`architecture-features`、`kv-cache-pool`、`pd-disaggregation`、`mtp/speculative-decode`、`module:ops`、`aclgraph`、`quantization`、`eplb`、`long-seq`、`post-processing`、`rl`
+- **模型与硬件**：`llm-model`、`multimodal-understanding`、`omni-model`、`audio-model`、`deepseek`、`deepseek-v4`、`glm5`、`qwen-3.5`、`qwen3.8-flash-next`、`kimi`、`kimi-k3`、`310p`
 
 ---
 
@@ -305,7 +292,7 @@ Maintainer 可直接在 Bot 评论上点击 **👍 / 👀 / 👎** 表达快速�
 
 1. **人工改了 Bot 打的标签，下次重跑会被改回去吗？**  
    - **`P0–P3` 优先级**：**不会。** 服务重跑前会解析历史 Sticky 评论中的 `Applied Labels`，凡是人工预先打上或后续手动修改过的优先级，Bot 绝对保留、绝不覆盖或降级；
-   - **原生组件标（9 个）**：采用**只加不删**策略，人工打的或已存在的组件标永不删除；
+   - **社区原生标签（如 `bug`、`module:ops` 等）**：Bot 完全只读，绝不增删；
    - **责任田 `area:*` 与路由 `ai-review:*`**：重跑时默认按最新评审结论同步刷新（若希望彻底锁定不再重跑，给该条目加上 `ai-review:skip` 即可；如需为 `area:*` 增加同款人工覆盖保护也可随时扩展）。
 2. **为什么仓库里同时存在 `bug`、`ai-review:actionable`、`area:pd-graph` 和 `impact:perf`？**  
    职责正交、互不覆盖：`bug` 是作者/维护者打的**问题类型**；`ai-review:*` 是 AI 给出的**分流动作**；`area:*` 是**归属责任田模块**；`impact:*` 是**用户可见影响面**。
