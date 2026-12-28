@@ -15,9 +15,9 @@
 ┌────────────────────────────────────────────────────────────────────────────┐
 │ 1. Bot 自动管理的标签（Phase 2 自动创建/同步，绝不触碰人工保护标签）           │
 │   【5 组全生命周期托管标签：重跑时自动清理旧值、同步最新判定】                 │
-│    • 分流路由（9 选 1）：ai-review:actionable / needs-npu-repro /           │
+│    • 分流路由（10 选 1）：ai-review:actionable / needs-npu-repro /          │
 │      needs-info / fixed-on-main / has-open-pr / likely-duplicate /         │
-│      needs-product-decision / maintainer / out-of-scope                    │
+│      needs-product-decision / maintainer / out-of-scope / oversized        │
 │    • 优先级（0–1 个）：P0 / P1 / P2 / P3（人工已设/已改优先级绝对保护不覆盖）  │
 │    • 责任田（18 选 1）：area:*（单选互斥，按 机型 > 芯片 > 模型 > 框架 判定） │
 │    • Issue 影响面：impact:*（9 个，单条 Issue 最多 3 个）                    │
@@ -28,7 +28,7 @@
 │ 2. 人工控制 & 保护标签（人类维护，Bot 只读识别、绝不增删或绕过）               │
 │    • 跳过控制（skip_labels）：ai-review:skip                                │
 │    • 代码硬保护（protected_labels）：security / rfc / good first issue /    │
-│      help wanted / wontfix / duplicate / invalid                           │
+│      help wanted / wontfix / duplicate / invalid / size: accepted-large    │
 │    • Keep-open 软守卫（Prompt 禁关）：security / beta-blocker /             │
 │      release-blocker / maintainer                                          │
 ├────────────────────────────────────────────────────────────────────────────┤
@@ -47,7 +47,7 @@
 
 ## 二、Bot 自动管理的 5 组托管标签 + 原生组件补全（已启用）
 
-### 2.1 分流路由标签（`ai-review:*`，单选互斥，共 9 类）
+### 2.1 分流路由标签（`ai-review:*`，单选互斥，共 10 类）
 
 这组标签回答维护者最关心的问题：**“这条 Issue 下一步该分流给谁、做什么？”**
 
@@ -62,6 +62,7 @@
 | `ai-review:needs-product-decision` | 蓝 `#1d76db` | **RFC / 新特性 / 新配置方向决策**。与 Bug 队列隔离，转架构师 / TC 拍板。 | `decision == "keep_open"` 且 `maintainerDecision.kind == "product_direction"` 或 `requiresProductDecision == true`。 | `#714`（DeepSeek V4 Batch Invariance RFC）；`#728`（PD Proxy 路由 RFC） |
 | `ai-review:maintainer` | 橙红 `#d93f0b` | **需维护者人工裁决或安全审查**。安全敏感单、高优疑难单、未验证在途 PR 或兜底单。 | 安全单、`maintainerDecision.required == true`、`workCandidate == "manual_review"`、未复现 Bug 或其余 `keep_open` 兜底。 | `#681`（有未真机验证 PR `#412` 且多根因未收敛）；`#737`（GLM-5.4 镜像权重加载失败） |
 | `ai-review:out-of-scope` | 灰 `#6c757d` | **超出本仓库职责范围或源码已证伪**。 | `closeReason` 为 `not_actionable_in_repo` 或 `cannot_reproduce`（且不需要维护者产品裁决）。 | `#697`（当前主干行为已按预期处理）；纯上游 vLLM 核心或跨仓问题 |
+| `ai-review:oversized` | 橙红 `#d93f0b` | **超大 PR 前置分流（仅 PR，0 模型成本直出）**。总增删行数超过硬上限，要求拆分或人工豁免。 | 开放且未锁定的 PR 满足 `additions + deletions > 20,000`（可配置）且未带 `size: accepted-large` 豁免标签。 | 合并错旧基线分支或单 PR 改动 > 2 万行 |
 
 ---
 
@@ -192,7 +193,7 @@
 | **责任田（必选 1 个）** | `area:ci` / `appliance` / `a5-950` / `310p` / `deepseek` / `glm` / `kimi` / `step-mistral` / `qwen` / `pd-graph` / `kv-spec` / `moe-parallel` / `long-seq` / `kv-pool` / `main2main` / `quant` / `ops` / `misc` | 单选互斥，按 `CI > 机型 > 芯片 > 单模型 > 框架/量化/算子 > 兜底` 路由；重跑时按最新判定替换旧 `area:*` |
 | **影响面（0–3 个）** | `impact:accuracy` / `crash-hang` / `perf` / `oom-kv` / `model-support` / `upstream-compat` / `cann-compat` / `security` / `other` | 按根因所在模块与用户可见影响自动标注，每条附理由 |
 | **原生组件标（0–3 个）** | `310p` / `aclgraph` / `quantization` / `module:ops` / `pd-disaggregation` / `kv-cache-pool` / `mtp/speculative-decode` / `eplb` / `documentation` | 仅根据**通过源码存在性核验的 `evidence[].file` 路径**触发，**只加不删**，最多 3 个 |
-| **受保护禁区** | `security` / `rfc` / `good first issue` / `help wanted` / `wontfix` / `duplicate` / `invalid` | 代码层硬拦截，Bot 永远只读不增删 |
+| **受保护禁区** | `security` / `rfc` / `good first issue` / `help wanted` / `wontfix` / `duplicate` / `invalid` / `size: accepted-large` | 代码层硬拦截，Bot 永远只读不增删 |
 
 ---
 
@@ -203,7 +204,7 @@
 | 类别 | 标签清单 | 生效位置 | 作用说明 |
 | --- | --- | --- | --- |
 | **跳过控制** | `ai-review:skip` | Profile `skip_labels` | 人工打上后，调度器直接跳过该 Issue/PR，不触发模型评审与标签改动 |
-| **代码硬保护** | `security`、`rfc`、`good first issue`、`help wanted`、`wontfix`、`duplicate`、`invalid` | `labels.json` `protected_labels` | 代码层硬拦截：Bot 永远不会自动添加、修改或删除这些标签 |
+| **代码硬保护** | `security`、`rfc`、`good first issue`、`help wanted`、`wontfix`、`duplicate`、`invalid`、`size: accepted-large` | `labels.json` `protected_labels` | 代码层硬拦截：Bot 永远不会自动添加、修改或删除这些标签（其中 `size: accepted-large` 由维护者手动添加以豁免超大 PR 硬熔断） |
 | **Keep-open 软守卫** | `security`、`beta-blocker`、`release-blocker`、`maintainer` | `prompts/review-item.md` | 带有任一标签的条目禁止建议 `close`，哪怕已陈旧或疑似已修复，交由人类裁决 |
 
 ---
@@ -215,10 +216,11 @@
 ### 5.1 `decision` 与 `closeReason`（处置建议与关闭理由）
 
 - `decision` 只有两个值：`keep_open`（建议保留）和 `close`（建议关闭——**Phase 2 仅建议，不会自动关闭**）。
-- 当 `decision == "keep_open"` 时，`closeReason` 必为 `none`；当 `decision == "close"` 时，`closeReason` 必为以下 15 个理由之一：
+- 当 `decision == "keep_open"` 时，`closeReason` 必为 `none`；当 `decision == "close"` 时，`closeReason` 必为以下 16 个理由之一：
 
 | `closeReason` | 适用对象 | 含义 |
 | --- | --- | --- |
+| `oversized_pull_request` | PR | 增删总行数超过硬熔断上限（默认 20,000 行）且无 `size: accepted-large` 豁免标签；前置短路跳过模型审查 |
 | `implemented_on_main` | Issue / PR | 当前 `main` 分支已经完整修复/实现（必须有源码/commit 证据） |
 | `mostly_implemented_on_main` | PR | 超过 60 天的老 PR，核心改动已在 `main` 实现，剩余差异无实质价值 |
 | `cannot_reproduce` | Issue | 按当前代码/测试已证实无法复现或所称代码路径从未存在 |
@@ -264,6 +266,7 @@
 
 | 字段 | 含义 | 说明 |
 | --- | --- | --- |
+| **审查范围**（`Review Scope`） | 中大型 PR 定点审查 / 超大 PR 前置拦截提示 | 当 PR 超过 3,000 行或 50 文件（或 diff > 80 KB）时，自动切入高风险路径定点审查（用按风险排序的 `diff-stat.txt` 替代全量 diff 灌入，防上下文爆炸）；超过 20,000 行则零成本前置拦截并打 `ai-review:oversized` |
 | **补丁正确性**（`overallCorrectness`） | `patch is correct` / `patch is incorrect` | 基于本地源码树与跨文件调用链核验后的整体代码正确性判定 |
 | **PR 综合评级**（`prRating`） | **Tier A / B / C / D**（拆分为 `Patch` 质量 + `Proof` 实测证明） | 区分“补丁代码本身质量高（如 Patch A）”与“缺少 NPU/CI 实测证明（如 Proof C）” |
 | **命中 L2 规则域**（`matchedDomains`） | 如 `model-execution`、`triton`、`patch`、`speculative-decoding`、`ci`、`release-note` 等 | 由 `.github/agent-review/domains.yaml` 的路径 glob 确定性匹配生成 |
